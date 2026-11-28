@@ -2,6 +2,7 @@
 export const contentIds1: string[] = [
   "derived:src/features/collaboration/commentWithMentions.ts",
   "derived:src/features/collaboration/linkify.ts",
+  "derived:src/features/deal-workspace/history/researchNote.ts",
   "log:src/features/collaboration/commentWithMentions.ts#warn",
   "log:src/features/collaboration/noteWithMentions.ts#warn",
   "sourceReview:src/features/collaboration/changeLog.ts#f135b1ac21dc8dd7e31d0f735233f49d731113fab22ea2832272e1570150f273",
@@ -11,6 +12,7 @@ export const contentIds1: string[] = [
   "sourceReview:src/features/collaboration/notesRepo.ts#615618dc5255d13e461a98a5486daf8120b88dddcda75e1af6bc88aa296fa80d",
   "sourceReview:src/features/collaboration/noteWithMentions.ts#5e803f06e9963b5362fe3f2eed2c4b01efebda64705519f1e1edf4082470a932",
   "sourceReview:src/features/collaboration/router.ts#b35621db7de20515f662f8ffe649dddb8e760e51d4edcc8e0569e74401b265b9",
+  "sourceReview:src/features/deal-workspace/history/researchNote.ts#6444ac6001cb762f92bd41f5a9d42f5f294d8a86e0189e30157432a09d59b34c",
   "table:audit_events",
   "table:change_logs",
   "table:comments",
