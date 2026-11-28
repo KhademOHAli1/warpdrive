@@ -71,7 +71,7 @@ export function LeadsActionBar(props: LeadsActionBarProps): React.ReactNode {
     <header className="mb-3 shrink-0">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:mb-5">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold leading-tight tracking-tight text-foreground">
+          <h1 className="text-display font-semibold leading-tight tracking-tight text-foreground">
             {tLeads("leads")}
           </h1>
           <div className="mt-1 min-h-5 text-sm tabular-nums text-muted-foreground">

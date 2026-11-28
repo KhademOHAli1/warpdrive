@@ -62,6 +62,7 @@ import { migrationInventoryEntry } from "./registryMigrations";
 import { newsletterInventoryEntry } from "./registryNewsletter";
 import { newsletterOperationalInventoryEntry } from "./registryNewsletterOperations";
 import { operationsContractInventoryEntry } from "./registryOperations";
+import { raptorAuthoringInventoryEntry } from "./registryRaptor";
 import { salesInventoryEntries } from "./registrySales";
 import { salesToolingInventoryEntry } from "./registrySalesTooling";
 import type { RegistryEntry } from "./registryTypes";
@@ -106,6 +107,7 @@ export const registryEntries: RegistryEntry[] = [
   workflowInventoryEntry,
   workflowBlocksInventoryEntry,
   workflowRuntimeInventoryEntry,
+  raptorAuthoringInventoryEntry,
   migrationInventoryEntry,
   newsletterInventoryEntry,
   newsletterOperationalInventoryEntry,
