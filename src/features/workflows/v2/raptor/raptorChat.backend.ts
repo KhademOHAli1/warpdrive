@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { env } from "@/config/env";
+import type { Db } from "@/db/client";
 import { parseWorkflowV2Draft } from "@/features/blocks/validation";
 import { guardCsrf } from "@/features/identity/actions/shared";
 import { backendRequest } from "@/server/request";
@@ -9,11 +10,30 @@ import { readWorkflowAiProvider } from "../aiActions";
 import { authorizedWorkflow } from "../shared";
 import { proposeRaptorEdit } from "./authoring";
 import { resolveRaptorAuthoringMode } from "./availability";
-import { RAPTOR_REQUEST_BYTES, type RaptorTurnResult, raptorRequestSchema } from "./chatContract";
+import {
+  RAPTOR_REQUEST_BYTES,
+  type RaptorTurnRequest,
+  type RaptorTurnResult,
+  raptorRequestSchema,
+} from "./chatContract";
 import { runRaptorModel } from "./modelChat";
 
 const MAX_ACTIVE_MODEL_TURNS = 2;
 let activeModelTurns = 0;
+
+async function tryModelTurn(db: Db, request: RaptorTurnRequest, signal: AbortSignal) {
+  if (activeModelTurns >= MAX_ACTIVE_MODEL_TURNS) return err("busy");
+  activeModelTurns += 1;
+  try {
+    const provider = await readWorkflowAiProvider(db);
+    const model = provider?.defaultModel;
+    if (provider && model != null && model !== "" && provider.models.includes(model)) {
+      return await runRaptorModel(request, model, provider.request, signal);
+    }
+  } finally {
+    activeModelTurns -= 1;
+  }
+}
 
 export async function raptorTurnAction(
   workflowId: unknown,
@@ -29,17 +49,16 @@ export async function raptorTurnAction(
 
   const ctx = await createContext();
   if (ctx.actor === null) return err("denied");
+  const request = raptorRequestSchema.safeParse(input);
+  if (!request.success) return err("invalid");
   // Core also accepts direct compatibility commands. Apply the Raptor budget
-  // independently of the Web route, before interpreting draft input.
+  // independently of the Web route, before interpreting the draft graph.
   try {
-    const payload = JSON.stringify(input);
-    if (payload === undefined) return err("invalid");
+    const payload = JSON.stringify(request.data);
     if (Buffer.byteLength(payload) > RAPTOR_REQUEST_BYTES) return err("too_large");
   } catch {
     return err("invalid");
   }
-  const request = raptorRequestSchema.safeParse(input);
-  if (!request.success) return err("invalid");
   const last = request.data.messages.at(-1);
   const draft = parseWorkflowV2Draft(request.data.definition);
   if (last?.role !== "user" || !draft.ok) return err("invalid");
@@ -51,21 +70,12 @@ export async function raptorTurnAction(
   if (!access.ok || access.value.workflow.archivedAt !== null) return err("denied");
 
   if (mode === "model") {
-    if (activeModelTurns >= MAX_ACTIVE_MODEL_TURNS) return err("busy");
-    activeModelTurns += 1;
-    try {
-      const provider = await readWorkflowAiProvider(ctx.db);
-      if (provider?.defaultModel && provider.models.includes(provider.defaultModel)) {
-        return await runRaptorModel(
-          { messages: request.data.messages, definition: draft.value },
-          provider.defaultModel,
-          provider.request,
-          signal,
-        );
-      }
-    } finally {
-      activeModelTurns -= 1;
-    }
+    const result = await tryModelTurn(
+      ctx.db,
+      { messages: request.data.messages, definition: draft.value },
+      signal,
+    );
+    if (result !== undefined) return result;
   }
 
   const proposal = proposeRaptorEdit(draft.value, last.text);
