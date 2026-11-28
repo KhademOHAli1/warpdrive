@@ -1,9 +1,10 @@
 import { resolveVersion } from "@/features/release/resolveVersion";
 import { declareWebIdentity } from "@/features/release/webIdentity";
+import { resolveRaptorAuthoringMode } from "@/features/workflows/v2/raptor/availability";
 import packageJson from "../../package.json";
 
-export function frontendDevelopmentMode(): boolean {
-  return process.env.NODE_ENV === "development";
+export function raptorAuthoringMode() {
+  return resolveRaptorAuthoringMode(process.env.NODE_ENV, process.env.RAPTOR_AUTHORING_MODE);
 }
 
 export function parseHttpOrigin(value: string): string | null {

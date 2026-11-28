@@ -14,6 +14,7 @@ import editorStyles from "@/features/workflows/ui/workflowEditor.module.css";
 import inspectorStyles from "@/features/workflows/ui/workflowInspector.module.css";
 import "@/features/workflows/ui/workflowTheme.css";
 import { useFormatters } from "@/lib/useFormatters";
+import type { RaptorAuthoringMode } from "../raptor/availability";
 import { sendRaptorTurn } from "../raptor/clientChat";
 import { RaptorPanel } from "./RaptorPanel";
 import { StudioActionPicker, type StudioActionRequest } from "./StudioActionPicker";
@@ -398,12 +399,12 @@ export function WorkflowStudio({
   initial,
   returnTo = "/workflows",
   initialHistory = false,
-  raptorEnabled = false,
+  raptorMode = "disabled",
 }: {
   initial: WorkflowV2Document;
   returnTo?: string;
   initialHistory?: boolean;
-  raptorEnabled?: boolean;
+  raptorMode?: RaptorAuthoringMode;
 }) {
   const model = useWorkflowStudio(initial);
   const { locale } = useLocalePreferences();
@@ -425,7 +426,7 @@ export function WorkflowStudio({
     test: model.L.syntheticTest,
     raptor: "Raptor",
   }[model.tab ?? "configure"];
-  const raptorAvailable = raptorEnabled && model.capabilities.edit && !model.archived;
+  const raptorAvailable = raptorMode !== "disabled" && model.capabilities.edit && !model.archived;
   const raptorOpen = raptorAvailable && model.tab === "raptor";
   function closePanel() {
     setRequest(undefined);
@@ -523,6 +524,7 @@ export function WorkflowStudio({
                 disabled={model.disabled}
                 dirty={model.dirty}
                 open={raptorOpen}
+                mode={raptorMode}
                 onClose={closePanel}
                 onSend={(turn, signal) => sendRaptorTurn(initial.id, turn, signal)}
                 onApply={(definition, focusId) => {

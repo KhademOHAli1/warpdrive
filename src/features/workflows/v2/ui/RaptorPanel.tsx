@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import type { WorkflowV2Definition } from "@/features/blocks/contracts";
 import { useSharedBlocksMessages } from "@/features/blocks/sharedBlocksMessages";
 import { raptorExamplePrompt } from "../raptor/authoring";
+import type { RaptorAuthoringMode } from "../raptor/availability";
 import {
   RAPTOR_HISTORY_LIMIT,
   RAPTOR_MESSAGE_LIMIT,
@@ -40,6 +41,7 @@ export function RaptorPanel({
   disabled,
   dirty,
   open,
+  mode,
   onApply,
   onSend,
   onClose,
@@ -48,6 +50,7 @@ export function RaptorPanel({
   disabled: boolean;
   dirty: boolean;
   open: boolean;
+  mode: Exclude<RaptorAuthoringMode, "disabled">;
   onApply: (definition: WorkflowV2Definition, focusId?: string) => void;
   onSend: (request: RaptorTurnRequest, signal: AbortSignal) => Promise<RaptorTurnResult>;
   onClose?: () => void;
@@ -189,7 +192,9 @@ export function RaptorPanel({
               <div className={styles.empty}>
                 <p>What workflow would you like to build?</p>
                 <p className={styles.modelHint}>
-                  Raptor uses the workspace’s configured workflow model when available.
+                  {mode === "model"
+                    ? "Raptor uses the workspace’s configured workflow model when available."
+                    : "Start from an example, or ask Raptor to rename a step or change a wait."}
                 </p>
                 <div className={styles.suggestions}>
                   {suggestedPrompts.map(({ label, prompt: suggestion }) => (

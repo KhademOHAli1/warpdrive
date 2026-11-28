@@ -52,6 +52,7 @@ const base = z.object({
   ...billingEnvShape,
   ...coreEnvShape,
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  RAPTOR_AUTHORING_MODE: z.string().optional(),
   CORE_PROXY_TOKEN: z
     .string()
     .refine((value) => value === "" || /^[A-Za-z0-9_-]{32,256}$/u.test(value))

@@ -101,6 +101,8 @@ Use the isolated headless final-image smoke to exercise Core startup before Web.
 
 Web declares its own bundled version and source revision; Core does not substitute its own version for Web. Deploy the backend command/projection additions before switching frontend traffic. Retain the previous compatible frontend assets and existing generation routing for open browsers, using the installation's established retention policy. Do not remove old action or backend contracts during the switch. Roll back the frontend to its retained compatible generation through the existing release path.
 
+Raptor requires the matching Core command before Web switches. Production defaults to local drafting with no model requests. Set `RAPTOR_AUTHORING_MODE=disabled` on both runtimes to disable it. Set `RAPTOR_AUTHORING_MODE=model` on both to use the configured workflow model for full graph editing. Model mode sends chat messages and a limited view of the draft graph to the configured provider. Development defaults to model mode and also accepts `RAPTOR_AUTHORING_MODE=local`.
+
 ## Qualify a Web image for an independent rollout
 
 Run **Headless Web image qualification** from canonical `main`. It builds the

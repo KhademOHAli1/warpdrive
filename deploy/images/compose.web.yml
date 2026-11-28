@@ -16,6 +16,7 @@ services:
       CORE_PROXY_TOKEN: "${CORE_PROXY_TOKEN:?set the shared proxy token}"
       WEB_PUBLIC_ORIGIN: "${WEB_PUBLIC_ORIGIN:?set the public Web origin}"
       FRONTEND_TRUSTED_PROXY_HEADER: "${FRONTEND_TRUSTED_PROXY_HEADER:-none}"
+      RAPTOR_AUTHORING_MODE: "${RAPTOR_AUTHORING_MODE:-}"
     ports:
       - "127.0.0.1:${WARPDRIVE_WEB_PORT:-3000}:3000"
     healthcheck:

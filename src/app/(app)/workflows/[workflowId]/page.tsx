@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { sanitizeLibraryReturnTo } from "@/features/workflows/ui/libraryLocation";
 import { WorkflowEditor } from "@/features/workflows/ui/WorkflowEditor";
 import { WorkflowStudio } from "@/features/workflows/v2/ui/WorkflowStudio";
-import { frontendDevelopmentMode } from "@/frontend/config";
+import { raptorAuthoringMode } from "@/frontend/config";
 import { createContext } from "@/frontend/context";
 import { coreClient } from "@/frontend/trpc";
 
@@ -26,7 +26,7 @@ export default async function WorkflowPage({
         initial={workflow.value}
         returnTo={sanitizeLibraryReturnTo(search.returnTo)}
         initialHistory={search.history === "1"}
-        raptorEnabled={frontendDevelopmentMode()}
+        raptorMode={raptorAuthoringMode()}
       />
     );
   }

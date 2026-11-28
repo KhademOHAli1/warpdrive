@@ -107,6 +107,7 @@ services:
       CORE_API_ORIGIN: ${CORE_API_ORIGIN:-http://core-api:3010}
       CORE_PROXY_TOKEN: ${CORE_PROXY_TOKEN:?set CORE_PROXY_TOKEN to a shared random base64url secret}
       FRONTEND_TRUSTED_PROXY_HEADER: x-real-ip
+      RAPTOR_AUTHORING_MODE: ${RAPTOR_AUTHORING_MODE:-}
       APP_VERSION: ${APP_VERSION:-}
       APP_COMMIT: ${APP_COMMIT:-}
     healthcheck:

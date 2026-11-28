@@ -1,7 +1,7 @@
 import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Tip } from "@/components/ui/Tooltip";
+import { Tip } from "@/components/ui/tooltip";
 import styles from "./RaptorPanel.module.css";
 
 export function RaptorCopyReply({ text }: { text: string }) {

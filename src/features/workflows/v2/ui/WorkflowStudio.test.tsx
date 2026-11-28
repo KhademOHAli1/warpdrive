@@ -135,7 +135,7 @@ describe("workflow studio persistence and authority", () => {
     actions.saveWorkflowV2Action.mockImplementationOnce(({ definition }) =>
       Promise.resolve({ ok: true, value: { ...blank, draft: definition, revision: 3 } }),
     );
-    render(<WorkflowStudio initial={blank} raptorEnabled />);
+    render(<WorkflowStudio initial={blank} raptorMode="local" />);
     fireEvent.click(screen.getByRole("button", { name: "Raptor" }));
     const panel = within(screen.getByRole("complementary", { name: "Raptor" }));
     fireEvent.click(panel.getByRole("button", { name: "Use website enquiry example" }));
@@ -268,7 +268,7 @@ describe("workflow studio persistence and authority", () => {
   it("keeps edit, publish, archive, and run privileges separate", async () => {
     render(
       <WorkflowStudio
-        raptorEnabled
+        raptorMode="model"
         initial={{
           ...initial,
           capabilities: { edit: false, publish: false, run: true, archive: false },

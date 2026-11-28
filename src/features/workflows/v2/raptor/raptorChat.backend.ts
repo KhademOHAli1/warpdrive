@@ -8,44 +8,64 @@ import { err, ok, type Result } from "@/types/result";
 import { readWorkflowAiProvider } from "../aiActions";
 import { authorizedWorkflow } from "../shared";
 import { proposeRaptorEdit } from "./authoring";
-import { type RaptorTurnResult, raptorRequestSchema } from "./chatContract";
+import { resolveRaptorAuthoringMode } from "./availability";
+import { RAPTOR_REQUEST_BYTES, type RaptorTurnResult, raptorRequestSchema } from "./chatContract";
 import { runRaptorModel } from "./modelChat";
+
+const MAX_ACTIVE_MODEL_TURNS = 2;
+let activeModelTurns = 0;
 
 export async function raptorTurnAction(
   workflowId: unknown,
   input: unknown,
   token: unknown,
 ): Promise<Result<RaptorTurnResult, string>> {
-  if (env.NODE_ENV !== "development" || typeof token !== "string" || !(await guardCsrf(token)).ok) {
+  const mode = resolveRaptorAuthoringMode(env.NODE_ENV, env.RAPTOR_AUTHORING_MODE);
+  if (mode === "disabled" || typeof token !== "string" || !(await guardCsrf(token)).ok) {
     return err("denied");
   }
   const id = z.uuid().safeParse(workflowId);
+  if (!id.success) return err("invalid");
+
+  const ctx = await createContext();
+  if (ctx.actor === null) return err("denied");
+  // Core also accepts direct compatibility commands. Apply the Raptor budget
+  // independently of the Web route, before interpreting draft input.
+  try {
+    const payload = JSON.stringify(input);
+    if (payload === undefined) return err("invalid");
+    if (Buffer.byteLength(payload) > RAPTOR_REQUEST_BYTES) return err("too_large");
+  } catch {
+    return err("invalid");
+  }
   const request = raptorRequestSchema.safeParse(input);
-  if (!id.success || !request.success) return err("invalid");
+  if (!request.success) return err("invalid");
   const last = request.data.messages.at(-1);
   const draft = parseWorkflowV2Draft(request.data.definition);
   if (last?.role !== "user" || !draft.ok) return err("invalid");
 
-  const ctx = await createContext();
-  if (ctx.actor === null) return err("denied");
   const timeout = AbortSignal.timeout(45_000);
   const parent = backendRequest()?.request.signal;
   const signal = parent === undefined ? timeout : AbortSignal.any([parent, timeout]);
   const access = await authorizedWorkflow(ctx.db, ctx.actor, id.data, "edit", signal);
   if (!access.ok || access.value.workflow.archivedAt !== null) return err("denied");
 
-  const provider = await readWorkflowAiProvider(ctx.db);
-  if (
-    provider?.defaultModel !== null &&
-    provider?.defaultModel !== undefined &&
-    provider.models.includes(provider.defaultModel)
-  ) {
-    return runRaptorModel(
-      { messages: request.data.messages, definition: draft.value },
-      provider.defaultModel,
-      provider.request,
-      signal,
-    );
+  if (mode === "model") {
+    if (activeModelTurns >= MAX_ACTIVE_MODEL_TURNS) return err("busy");
+    activeModelTurns += 1;
+    try {
+      const provider = await readWorkflowAiProvider(ctx.db);
+      if (provider?.defaultModel && provider.models.includes(provider.defaultModel)) {
+        return await runRaptorModel(
+          { messages: request.data.messages, definition: draft.value },
+          provider.defaultModel,
+          provider.request,
+          signal,
+        );
+      }
+    } finally {
+      activeModelTurns -= 1;
+    }
   }
 
   const proposal = proposeRaptorEdit(draft.value, last.text);
