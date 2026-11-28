@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Textarea";
 import type { WorkflowV2Definition } from "@/features/blocks/contracts";
 import { useSharedBlocksMessages } from "@/features/blocks/sharedBlocksMessages";
+import { useAppTranslations } from "@/features/i18n/LocaleProvider";
 import { raptorExamplePrompt } from "../raptor/authoring";
 import type { RaptorAuthoringMode } from "../raptor/availability";
 import {
@@ -18,9 +19,9 @@ import styles from "./RaptorPanel.module.css";
 import { useRaptorTranscript } from "./useRaptorTranscript";
 
 const suggestedPrompts = [
-  { label: "Use website enquiry example", prompt: raptorExamplePrompt },
-  { label: "Start manually and wait 5 minutes", prompt: "Start manually and wait 5 minutes." },
-];
+  { label: "websiteExample", prompt: raptorExamplePrompt },
+  { label: "manualExample", prompt: "Start manually and wait 5 minutes." },
+] as const;
 
 type Reply = {
   message: string;
@@ -56,6 +57,7 @@ export function RaptorPanel({
   onClose?: () => void;
 }) {
   const { save } = useSharedBlocksMessages();
+  const t = useAppTranslations("workflows.raptor");
   const inputId = useId();
   const composer = useRef<HTMLTextAreaElement>(null);
   const transcriptViewport = useRef<HTMLDivElement>(null);
@@ -162,7 +164,7 @@ export function RaptorPanel({
     <section
       className={styles.panel}
       hidden={!open}
-      aria-label="Raptor conversation panel"
+      aria-label={t("panel")}
       onKeyDown={(event) => {
         if (
           event.key === "Escape" &&
@@ -182,7 +184,7 @@ export function RaptorPanel({
           ref={transcriptViewport}
           className={styles.transcript}
           role="log"
-          aria-label="Raptor conversation"
+          aria-label={t("conversation")}
           // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users can scroll the conversation
           tabIndex={0}
           onScroll={(event) => transcript.readPosition(event.currentTarget)}
@@ -190,11 +192,9 @@ export function RaptorPanel({
           <div ref={transcriptContent} className={styles.transcriptContent}>
             {conversation.length === 0 ? (
               <div className={styles.empty}>
-                <p>What workflow would you like to build?</p>
+                <p>{t("welcome")}</p>
                 <p className={styles.modelHint}>
-                  {mode === "model"
-                    ? "Raptor uses the workspace’s configured workflow model when available."
-                    : "Start from an example, or ask Raptor to rename a step or change a wait."}
+                  {mode === "model" ? t("modelHint") : t("localHint")}
                 </p>
                 <div className={styles.suggestions}>
                   {suggestedPrompts.map(({ label, prompt: suggestion }) => (
@@ -208,7 +208,7 @@ export function RaptorPanel({
                         composer.current?.focus();
                       }}
                     >
-                      {label}
+                      {t(label)}
                     </Button>
                   ))}
                 </div>
@@ -218,20 +218,20 @@ export function RaptorPanel({
                 {conversation.map(({ id, text, reply }) => (
                   <li key={id} className={styles.turn}>
                     <div className={styles.userMessage}>
-                      <span className="sr-only">You</span>
+                      <span className="sr-only">{t("you")}</span>
                       <p dir="auto">{text}</p>
                     </div>
                     {reply === null ? (
-                      <p className={styles.processing}>Working on your workflow…</p>
+                      <p className={styles.processing}>{t("working")}</p>
                     ) : (
                       <div className={styles.assistantMessage}>
                         <div className={styles.speaker}>
-                          <strong>Raptor</strong>
-                          {reply.mode === "local" && <span>Local mode</span>}
+                          <strong>{t("name")}</strong>
+                          {reply.mode === "local" && <span>{t("localMode")}</span>}
                           <RaptorCopyReply text={reply.message} />
                         </div>
                         {reply.tools.length > 0 && (
-                          <ul className={styles.tools} aria-label="Tool activity">
+                          <ul className={styles.tools} aria-label={t("toolActivity")}>
                             {reply.tools.map((tool) => (
                               <li key={tool.id} data-state={tool.state}>
                                 {tool.state === "completed" ? (
@@ -241,9 +241,13 @@ export function RaptorPanel({
                                 )}
                                 <span dir="auto">
                                   <span className="sr-only">
-                                    {tool.state === "failed" ? "Failed. " : "Completed. "}
+                                    {tool.state === "failed"
+                                      ? t("toolFailed")
+                                      : t("toolCompleted")}{" "}
                                   </span>
-                                  {tool.label}
+                                  {reply.mode === "local" && tool.name === "validate_workflow"
+                                    ? t("validatedDraft")
+                                    : tool.label}
                                 </span>
                               </li>
                             ))}
@@ -267,43 +271,34 @@ export function RaptorPanel({
             onClick={() => transcript.followLatest(true)}
           >
             <ArrowDown size={14} aria-hidden />
-            Jump to latest
+            {t("jump")}
           </Button>
         )}
       </div>
       {error && (
         <p className={styles.error} role="alert">
-          Raptor could not respond. Send your request again to retry.
+          {t("retry")}
         </p>
       )}
       <div className={styles.reviewStatus} role="status">
-        {stale ? (
-          <p>
-            The workflow changed on the canvas. Send your request again to refresh the proposal.
-          </p>
-        ) : applied && dirty ? (
-          <p>
-            Previewed on the canvas. Choose <strong>{save}</strong> in the toolbar to keep it for
-            review.
-          </p>
-        ) : null}
+        {stale ? <p>{t("stale")}</p> : applied && dirty ? <p>{t("previewed", { save })}</p> : null}
       </div>
       {proposal !== undefined && !stale && (
         <div className={styles.proposal}>
-          <span>Workflow proposal</span>
+          <span>{t("proposal")}</span>
           <Button
             size="sm"
             variant="outline"
             disabled={disabled || pending !== undefined}
             onClick={previewOnCanvas}
           >
-            Preview on canvas
+            {t("preview")}
           </Button>
         </div>
       )}
       <form className={styles.form} onSubmit={(event) => void submit(event)}>
         <label htmlFor={inputId} className="sr-only">
-          Describe a workflow or change
+          {t("describe")}
         </label>
         <div className={styles.composerSurface}>
           <Textarea
@@ -313,7 +308,7 @@ export function RaptorPanel({
             dir="auto"
             rows={2}
             maxLength={RAPTOR_MESSAGE_LIMIT}
-            placeholder="Describe a workflow or change…"
+            placeholder={t("placeholder")}
             value={prompt}
             disabled={disabled}
             onChange={(event) => setPrompt(event.target.value)}
@@ -337,14 +332,14 @@ export function RaptorPanel({
             }}
           />
           <div className={styles.controls}>
-            <span>Enter to send. Shift+Enter for a new line.</span>
+            <span>{t("keyboard")}</span>
             {pending === undefined ? (
               <Button type="submit" size="sm" disabled={disabled || prompt.trim() === ""}>
-                Send
+                {t("send")}
               </Button>
             ) : (
               <Button variant="outline" size="sm" onClick={stop}>
-                Stop
+                {t("stop")}
               </Button>
             )}
           </div>

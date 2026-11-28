@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import type { WorkflowV2Document } from "@/features/blocks/contracts";
-import { useLocalePreferences } from "@/features/i18n/LocaleProvider";
+import { useAppTranslations, useLocalePreferences } from "@/features/i18n/LocaleProvider";
 import { WorkflowEditorSplit } from "@/features/workflows/ui/WorkflowEditorSplit";
 import { WorkflowReferenceIcon } from "@/features/workflows/ui/WorkflowReferenceIcon";
 import editorStyles from "@/features/workflows/ui/workflowEditor.module.css";
@@ -50,6 +50,7 @@ function StudioToolbar({
   onRaptor?: () => void;
 }) {
   const { L } = model;
+  const raptor = useAppTranslations("workflows.raptor");
   const format = useFormatters();
   return (
     <header className="shrink-0">
@@ -211,7 +212,7 @@ function StudioToolbar({
             onClick={onRaptor}
           >
             <MessageSquare className="size-3.5" aria-hidden />
-            Raptor
+            {raptor("name")}
           </Button>
         )}
       </div>
@@ -229,6 +230,7 @@ function StudioPanelHeader({
   onClose: () => void;
 }) {
   const { L, tab, selected, document } = model;
+  const raptor = useAppTranslations("workflows.raptor");
   const node =
     tab === "configure" ? document.draft.nodes.find((item) => item.id === selected) : undefined;
   const triggerType = document.draft.trigger.type;
@@ -266,7 +268,7 @@ function StudioPanelHeader({
         size="icon"
         static
         className={inspectorStyles.close}
-        aria-label={tab === "raptor" ? "Close Raptor" : L.close}
+        aria-label={tab === "raptor" ? raptor("close") : L.close}
         onClick={onClose}
       >
         <WorkflowReferenceIcon name="x" />
@@ -408,6 +410,7 @@ export function WorkflowStudio({
 }) {
   const model = useWorkflowStudio(initial);
   const { locale } = useLocalePreferences();
+  const raptor = useAppTranslations("workflows.raptor");
   const [live, setLive] = useState<WorkflowStudioModel["manualLaunch"]>(null);
   const [archive, setArchive] = useState(false);
   const [request, setRequest] = useState<StudioActionRequest>();
@@ -424,7 +427,7 @@ export function WorkflowStudio({
     palette: model.L.add,
     runs: model.L.history,
     test: model.L.syntheticTest,
-    raptor: "Raptor",
+    raptor: raptor("name"),
   }[model.tab ?? "configure"];
   const raptorAvailable = raptorMode !== "disabled" && model.capabilities.edit && !model.archived;
   const raptorOpen = raptorAvailable && model.tab === "raptor";
@@ -518,7 +521,7 @@ export function WorkflowStudio({
               hidden={!raptorOpen}
               className={raptorOpen ? "flex h-full min-h-0 flex-col" : undefined}
             >
-              <StudioPanelHeader model={model} title="Raptor" onClose={closePanel} />
+              <StudioPanelHeader model={model} title={raptor("name")} onClose={closePanel} />
               <RaptorPanel
                 definition={model.document.draft}
                 disabled={model.disabled}

@@ -2,9 +2,11 @@ import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Tip } from "@/components/ui/tooltip";
+import { useAppTranslations } from "@/features/i18n/LocaleProvider";
 import styles from "./RaptorPanel.module.css";
 
 export function RaptorCopyReply({ text }: { text: string }) {
+  const t = useAppTranslations("workflows.raptor");
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
 
   useEffect(() => {
@@ -25,15 +27,15 @@ export function RaptorCopyReply({ text }: { text: string }) {
   return (
     <div className={styles.replyAction}>
       <span role="status">
-        {status === "copied" ? "Copied" : status === "failed" ? "Select the reply to copy it." : ""}
+        {status === "copied" ? t("copied") : status === "failed" ? t("copyFailed") : ""}
       </span>
-      <Tip label="Copy reply">
+      <Tip label={t("copy")}>
         <Button
           type="button"
           variant="ghost"
           size="icon"
           static
-          aria-label="Copy reply"
+          aria-label={t("copy")}
           className={`size-8 ${styles.copyButton}`}
           onClick={() => void copy()}
         >
