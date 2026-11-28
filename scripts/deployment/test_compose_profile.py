@@ -265,6 +265,7 @@ class ImageComposeProfileTest(unittest.TestCase):
                             "CORE_API_ORIGIN": "http://core-api:3010",
                             "CORE_PROXY_TOKEN": SYNTHETIC_ENV["CORE_PROXY_TOKEN"],
                             "FRONTEND_TRUSTED_PROXY_HEADER": "x-real-ip",
+                            "RAPTOR_AUTHORING_MODE": "",
                             "APP_VERSION": "fixture", "APP_COMMIT": "",
                         }
                     if service == "createbuckets":
