@@ -1,136 +1,194 @@
-.root {
-  position: absolute;
-  z-index: 8;
-  right: 14px;
-  inset-block-end: 14px;
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-end;
-  gap: 8px;
-  max-inline-size: calc(100% - 28px);
-  pointer-events: none;
-}
-
-.launch,
-.panel {
-  pointer-events: auto;
-  box-shadow: var(--workflow-shadow-strong);
-}
-
 .panel {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
-  inline-size: min(360px, calc(100vw - 28px));
-  max-inline-size: 100%;
-  max-block-size: min(31rem, 63dvh);
+  min-block-size: 0;
+  min-inline-size: 0;
   overflow: auto;
-  border: 1px solid var(--workflow-border-strong);
-  border-radius: 10px;
   background: var(--workflow-panel-surface);
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .panel[hidden] {
   display: none;
 }
 
-.header {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 9px 9px 9px 14px;
-  border-block-end: 1px solid var(--workflow-border-medium);
+.transcript {
+  flex: 1 1 0;
+  min-block-size: 3.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 16px;
+  scrollbar-width: thin;
 }
 
-.header h2 {
+.empty,
+.suggestions,
+.turns,
+.turn {
+  display: grid;
+  justify-items: start;
+}
+
+.empty {
+  gap: 12px;
+}
+
+.empty p {
   font-size: 14px;
   font-weight: 600;
 }
 
-.header p,
-.start p {
-  color: var(--workflow-secondary-text);
-  font-size: 12px;
+.suggestions {
+  gap: 6px;
+  min-inline-size: 0;
 }
 
-.transcript {
-  min-block-size: 4rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 12px 14px;
-  scrollbar-width: thin;
+.suggestions button {
+  block-size: auto;
+  min-block-size: 32px;
+  max-inline-size: 100%;
+  padding-block: 4px;
+  white-space: normal;
+  text-align: start;
 }
 
-.start,
-.messages {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
+.turns {
+  gap: 20px;
 }
 
-.message {
-  display: grid;
-  gap: 2px;
+.turn {
+  gap: 12px;
+  inline-size: 100%;
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 
-.message strong {
-  color: var(--workflow-accent-text);
-  font-size: 12px;
+.userMessage {
+  justify-self: end;
+  max-inline-size: min(92%, 34rem);
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--workflow-tertiary-surface);
 }
 
-.message[data-speaker="You"] strong {
-  color: var(--workflow-secondary-text);
-}
-
-.message p {
+.userMessage p,
+.assistantMessage p {
   white-space: pre-wrap;
 }
 
-.review,
-.proposal {
-  flex-shrink: 0;
-  margin-inline: 14px;
+.assistantMessage {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
 }
 
-.review p,
-.proposal {
-  margin-block-end: 10px;
+.speaker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
 }
 
-.review p {
+.speaker strong {
+  font-weight: 600;
+}
+
+.speaker span,
+.tools,
+.processing,
+.proposal > span,
+.reviewStatus,
+.controls > span {
   color: var(--workflow-secondary-text);
   font-size: 12px;
+}
+
+.tools {
+  display: grid;
+  gap: 3px;
+  padding-block-end: 2px;
+}
+
+.tools li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  align-items: start;
+  gap: 6px;
+}
+
+.tools svg {
+  margin-block-start: 2px;
+}
+
+.tools [data-state="failed"] svg,
+.error {
+  color: var(--workflow-danger-text);
+}
+
+.reviewStatus,
+.error,
+.proposal,
+.form {
+  flex-shrink: 0;
+}
+
+.reviewStatus p,
+.error {
+  margin: 0 16px 10px;
+  font-size: 12px;
+}
+
+.proposal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin: 0 16px 12px;
+  padding: 7px 8px 7px 10px;
+  border: 1px solid var(--workflow-border-medium);
+  border-radius: 8px;
 }
 
 .form {
   display: grid;
-  flex-shrink: 0;
-  gap: 6px;
-  padding: 10px 14px 12px;
+  gap: 8px;
+  padding: 12px 16px;
   border-block-start: 1px solid var(--workflow-border-medium);
 }
 
-.form label {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.form button {
-  justify-self: end;
-}
-
 textarea.prompt {
-  min-block-size: 3rem;
-  max-block-size: 6rem;
+  min-block-size: 3.75rem;
+  max-block-size: min(9rem, 34dvh);
   resize: none;
+  overflow-y: auto;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 @media (max-width: 600px) {
   textarea.prompt {
     font-size: 16px;
   }
+}
+
+@media (hover: none) {
+  .controls {
+    justify-content: flex-end;
+  }
+
+  .controls > span {
+    display: none;
+  }
+}
+.empty .modelHint {
+  color: var(--workflow-secondary-text);
+  font-size: 12px;
+  font-weight: 400;
 }

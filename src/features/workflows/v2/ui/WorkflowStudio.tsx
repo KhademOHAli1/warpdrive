@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, LayoutGrid, Plus, Redo2, Undo2 } from "lucide-react";
+import { ArrowLeft, LayoutGrid, MessageSquare, Plus, Redo2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { type RefObject, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -14,6 +14,7 @@ import editorStyles from "@/features/workflows/ui/workflowEditor.module.css";
 import inspectorStyles from "@/features/workflows/ui/workflowInspector.module.css";
 import "@/features/workflows/ui/workflowTheme.css";
 import { useFormatters } from "@/lib/useFormatters";
+import { sendRaptorTurn } from "../raptor/clientChat";
 import { RaptorPanel } from "./RaptorPanel";
 import { StudioActionPicker, type StudioActionRequest } from "./StudioActionPicker";
 import { StudioConnections } from "./StudioConnections";
@@ -35,6 +36,8 @@ function StudioToolbar({
   onArchive,
   onPalette,
   configureButton,
+  raptorButton,
+  onRaptor,
 }: {
   model: WorkflowStudioModel;
   returnTo: string;
@@ -42,6 +45,8 @@ function StudioToolbar({
   onArchive: () => void;
   onPalette: () => void;
   configureButton: RefObject<HTMLButtonElement | null>;
+  raptorButton: RefObject<HTMLButtonElement | null>;
+  onRaptor?: () => void;
 }) {
   const { L } = model;
   const format = useFormatters();
@@ -196,6 +201,18 @@ function StudioToolbar({
         >
           {L.history}
         </Button>
+        {onRaptor !== undefined && (
+          <Button
+            ref={raptorButton}
+            size="sm"
+            variant={model.tab === "raptor" ? "outline" : "ghost"}
+            aria-expanded={model.tab === "raptor"}
+            onClick={onRaptor}
+          >
+            <MessageSquare className="size-3.5" aria-hidden />
+            Raptor
+          </Button>
+        )}
       </div>
     </header>
   );
@@ -248,7 +265,7 @@ function StudioPanelHeader({
         size="icon"
         static
         className={inspectorStyles.close}
-        aria-label={L.close}
+        aria-label={tab === "raptor" ? "Close Raptor" : L.close}
         onClick={onClose}
       >
         <WorkflowReferenceIcon name="x" />
@@ -394,6 +411,7 @@ export function WorkflowStudio({
   const [archive, setArchive] = useState(false);
   const [request, setRequest] = useState<StudioActionRequest>();
   const configureButton = useRef<HTMLButtonElement>(null);
+  const raptorButton = useRef<HTMLButtonElement>(null);
   const leave = useStudioLeaveGuard(model.dirty, model.pending);
   const [historyOpened, setHistoryOpened] = useState(false);
   if (initialHistory && !historyOpened) {
@@ -405,11 +423,14 @@ export function WorkflowStudio({
     palette: model.L.add,
     runs: model.L.history,
     test: model.L.syntheticTest,
+    raptor: "Raptor",
   }[model.tab ?? "configure"];
+  const raptorAvailable = raptorEnabled && model.capabilities.edit && !model.archived;
+  const raptorOpen = raptorAvailable && model.tab === "raptor";
   function closePanel() {
     setRequest(undefined);
     model.setTab(null);
-    configureButton.current?.focus();
+    (raptorOpen ? raptorButton : configureButton).current?.focus();
   }
   return (
     <div
@@ -424,6 +445,15 @@ export function WorkflowStudio({
           onLive={() => setLive(model.manualLaunch)}
           onArchive={() => setArchive(true)}
           configureButton={configureButton}
+          raptorButton={raptorButton}
+          onRaptor={
+            raptorAvailable
+              ? () => {
+                  if (raptorOpen) closePanel();
+                  else model.setTab("raptor");
+                }
+              : undefined
+          }
           onPalette={() => {
             setRequest(undefined);
             model.setTab(model.tab === "palette" ? "configure" : "palette");
@@ -443,57 +473,72 @@ export function WorkflowStudio({
           </p>
         )}
         <WorkflowEditorSplit
-          open={model.tab !== null}
+          open={model.tab !== null && (model.tab !== "raptor" || raptorAvailable)}
           panelLabel={panelTitle}
           onClose={closePanel}
           canvas={
-            <>
-              <WorkflowStudioCanvas
-                definition={model.document.draft}
-                selected={model.tab === null ? "" : model.selected}
-                onSelect={(id) => {
-                  model.select(id);
-                  model.setTab("configure");
-                }}
-                onClearSelection={() => model.setTab(null)}
-                onInsert={(source, port, edgeId) => {
-                  model.select(source);
-                  setRequest({ kind: "insert", port, edgeId });
-                  model.setTab("palette");
-                }}
-                onChangeType={(id) => {
-                  model.select(id);
-                  setRequest({ kind: "replace", id });
-                  model.setTab("palette");
-                }}
-                onDuplicate={model.duplicate}
-                pending={
-                  model.tab === "palette" &&
-                  request?.kind !== "replace" &&
-                  request?.edgeId === undefined
-                    ? { source: model.selected, port: request?.port ?? "next" }
-                    : undefined
-                }
-                onChange={model.edit}
-                disabled={model.disabled}
-                reveal={model.reveal}
-                layoutRevision={model.layoutRevision}
-              />
-              {raptorEnabled && model.capabilities.edit && !model.archived && (
-                <RaptorPanel
-                  definition={model.document.draft}
-                  disabled={model.disabled}
-                  dirty={model.dirty}
-                  onApply={(definition, focusId) => {
-                    setRequest(undefined);
-                    model.previewDefinition(definition, focusId);
-                  }}
-                />
-              )}
-            </>
+            <WorkflowStudioCanvas
+              definition={model.document.draft}
+              selected={model.tab === null ? "" : model.selected}
+              onSelect={(id) => {
+                model.select(id);
+                if (!raptorOpen) model.setTab("configure");
+              }}
+              onClearSelection={() => {
+                if (!raptorOpen) model.setTab(null);
+              }}
+              onInsert={(source, port, edgeId) => {
+                model.select(source);
+                setRequest({ kind: "insert", port, edgeId });
+                model.setTab("palette");
+              }}
+              onChangeType={(id) => {
+                model.select(id);
+                setRequest({ kind: "replace", id });
+                model.setTab("palette");
+              }}
+              onDuplicate={model.duplicate}
+              pending={
+                model.tab === "palette" &&
+                request?.kind !== "replace" &&
+                request?.edgeId === undefined
+                  ? { source: model.selected, port: request?.port ?? "next" }
+                  : undefined
+              }
+              onChange={model.edit}
+              disabled={model.disabled}
+              reveal={model.reveal}
+              layoutRevision={model.layoutRevision}
+            />
           }
         >
-          {model.tab !== null && (
+          {raptorAvailable && (
+            <div
+              hidden={!raptorOpen}
+              className={raptorOpen ? "flex h-full min-h-0 flex-col" : undefined}
+            >
+              <StudioPanelHeader model={model} title="Raptor" onClose={closePanel} />
+              <RaptorPanel
+                definition={model.document.draft}
+                disabled={model.disabled}
+                dirty={model.dirty}
+                open={raptorOpen}
+                onClose={closePanel}
+                onSend={(turn, signal) => sendRaptorTurn(initial.id, turn, signal)}
+                onApply={(definition, focusId) => {
+                  setRequest(undefined);
+                  model.previewDefinition(definition, focusId);
+                  if (
+                    typeof matchMedia === "function" &&
+                    matchMedia("(max-width: 768px)").matches
+                  ) {
+                    closePanel();
+                  }
+                }}
+              />
+            </div>
+          )}
+          {model.tab !== null && model.tab !== "raptor" && (
             <>
               {(model.tab !== "palette" || model.studio === null) && (
                 <StudioPanelHeader model={model} title={panelTitle} onClose={closePanel} />

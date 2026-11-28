@@ -68,9 +68,12 @@ import * as actions65 from "@/features/saved-filters/serverActions.backend";
 import * as actions66 from "@/features/settings/lostReasonActions.backend";
 import * as actions67 from "@/features/workflows/actions.backend";
 import * as actions68 from "@/features/workflows/v2/actions.backend";
+import { RAPTOR_CORE_COMMAND } from "@/features/workflows/v2/raptor/chatContract";
+import { raptorTurnAction } from "@/features/workflows/v2/raptor/raptorChat.backend";
 import * as actions69 from "@/features/workflows/v2/workflowRuntimeActions.backend";
 
 export const commandHandlers = {
+  [RAPTOR_CORE_COMMAND]: raptorTurnAction,
   "features/activities/actions.createActivityAction": actions0.createActivityAction,
   "features/activities/actions.completeActivityAction": actions0.completeActivityAction,
   "features/activities/actions.editActivityAction": actions0.editActivityAction,

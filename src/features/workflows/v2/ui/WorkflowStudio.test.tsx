@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkflowV2Document, WorkflowV2Studio } from "@/features/blocks/contracts";
+import type { RaptorTurnRequest } from "../raptor/chatContract";
 import { WorkflowStudio } from "./WorkflowStudio";
 import type * as CanvasModule from "./WorkflowStudioCanvas";
 
@@ -24,6 +25,15 @@ const actions = vi.hoisted(() => ({
   cancelWorkflowV2RunAction: vi.fn(),
 }));
 vi.mock("../actions", () => actions);
+vi.mock("../raptor/clientChat", async () => {
+  const { proposeRaptorEdit } = await import("../raptor/authoring");
+  return {
+    sendRaptorTurn: vi.fn((_id: string, request: RaptorTurnRequest) => {
+      const text = request.messages.at(-1)?.text ?? "";
+      return Promise.resolve({ ...proposeRaptorEdit(request.definition, text), mode: "local" });
+    }),
+  };
+});
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/utils/csrfCookie", () => ({ readCsrfToken: () => "csrf" }));
 vi.mock("./WorkflowStudioCanvas", async (importOriginal) => ({
@@ -127,14 +137,18 @@ describe("workflow studio persistence and authority", () => {
     );
     render(<WorkflowStudio initial={blank} raptorEnabled />);
     fireEvent.click(screen.getByRole("button", { name: "Raptor" }));
-    const panel = within(screen.getByRole("region", { name: "Raptor" }));
+    const panel = within(screen.getByRole("complementary", { name: "Raptor" }));
     fireEvent.click(panel.getByRole("button", { name: "Use website enquiry example" }));
     fireEvent.click(panel.getByRole("button", { name: "Send" }));
+    await panel.findByRole("button", { name: "Preview on canvas" });
     const save = screen.getByRole("button", { name: "Save draft" });
     expect(save).toBeDisabled();
     const composer = panel.getByRole("textbox", { name: "Describe a workflow or change" });
     fireEvent.change(composer, { target: { value: "Publish it now." } });
     fireEvent.click(panel.getByRole("button", { name: "Send" }));
+    await waitFor(() =>
+      expect(panel.getByRole("button", { name: "Preview on canvas" })).toBeEnabled(),
+    );
     fireEvent.click(panel.getByRole("button", { name: "Preview on canvas" }));
     expect(screen.getByRole("option", { name: /Create possible lead/ })).toBeInTheDocument();
 
@@ -142,7 +156,7 @@ describe("workflow studio persistence and authority", () => {
       target: { value: "Add a 10-minute wait before creating the lead." },
     });
     fireEvent.click(panel.getByRole("button", { name: "Send" }));
-    fireEvent.click(panel.getByRole("button", { name: "Preview on canvas" }));
+    fireEvent.click(await panel.findByRole("button", { name: "Preview on canvas" }));
     expect(screen.getByRole("option", { name: /Wait/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(screen.queryByRole("option", { name: /Wait/ })).not.toBeInTheDocument();
@@ -165,6 +179,12 @@ describe("workflow studio persistence and authority", () => {
     expect(csrf).toBe("csrf");
     expect(actions.publishWorkflowV2Action).not.toHaveBeenCalled();
     expect(actions.startWorkflowV2Action).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Configure" }));
+    expect(screen.queryByRole("complementary", { name: "Raptor" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Raptor" }));
+    expect(panel.getByRole("log", { name: "Raptor conversation" })).toHaveTextContent(
+      "10-minute wait",
+    );
   });
 
   it("changes the selected node in place and saves a detached copy of its new configuration", async () => {

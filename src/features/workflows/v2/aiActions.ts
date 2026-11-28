@@ -98,39 +98,50 @@ function aiRequest(
       : {}),
   };
 }
+export async function readWorkflowAiProvider(db: Db) {
+  const [runtime] = await db
+    .select()
+    .from(workflowV2RuntimeSettings)
+    .where(eq(workflowV2RuntimeSettings.id, true));
+  if (runtime?.aiApiKey === null || runtime?.aiApiKey === undefined || runtime.aiBaseUrl === null)
+    return null;
+  const key = decryptToken(runtime.aiApiKey);
+  if (!key.ok) return null;
+  const url = `${runtime.aiBaseUrl.replace(/\/$/u, "")}/chat/completions`;
+  return {
+    models: runtime.aiModels,
+    defaultModel: runtime.aiDefaultModel,
+    request: (body: BlockOutput, signal: AbortSignal) =>
+      safeWorkflowHttpRequest(
+        {
+          url,
+          method: "POST",
+          headers: { authorization: `Bearer ${key.value}`, "content-type": "application/json" },
+          body,
+        },
+        signal,
+        { policy: { internalEndpoints: runtime.internalEndpoints } },
+      ),
+  };
+}
+
 export async function executeWorkflowAi(
   db: Db,
   type: AiType,
   config: BlockOutput,
   signal: AbortSignal,
 ): Promise<Result<BlockOutput, WorkflowTransportError>> {
-  const [runtime] = await db
-    .select()
-    .from(workflowV2RuntimeSettings)
-    .where(eq(workflowV2RuntimeSettings.id, true));
-  if (runtime?.aiApiKey === null || runtime?.aiApiKey === undefined || runtime.aiBaseUrl === null)
-    return err({ id: "E_WORKFLOW_AI_SETUP" });
-  const key = decryptToken(runtime.aiApiKey);
-  if (!key.ok) return err({ id: "E_WORKFLOW_AI_SETUP" });
+  const provider = await readWorkflowAiProvider(db);
+  if (provider === null) return err({ id: "E_WORKFLOW_AI_SETUP" });
   const model =
     typeof config.providerModel === "string" && config.providerModel !== ""
       ? config.providerModel
-      : runtime.aiDefaultModel;
-  if (model === null || !runtime.aiModels.includes(model))
-    return err({ id: "E_WORKFLOW_AI_MODEL" });
+      : provider.defaultModel;
+  if (model === null || !provider.models.includes(model)) return err({ id: "E_WORKFLOW_AI_MODEL" });
   const schema =
     type === "CLASSIFY" ? classificationSchema(config.questions) : config.responseSchema;
   if (schema !== undefined && (schema === null || !validResponseSchema(schema)))
     return err({ id: "E_WORKFLOW_AI_SCHEMA" });
-  const response = await safeWorkflowHttpRequest(
-    {
-      url: `${runtime.aiBaseUrl.replace(/\/$/u, "")}/chat/completions`,
-      method: "POST",
-      headers: { authorization: `Bearer ${key.value}`, "content-type": "application/json" },
-      body: aiRequest(type, config, model, schema),
-    },
-    signal,
-    { policy: { internalEndpoints: runtime.internalEndpoints } },
-  );
+  const response = await provider.request(aiRequest(type, config, model, schema), signal);
   return response.ok ? parseAiResponse(response.value, schema) : response;
 }

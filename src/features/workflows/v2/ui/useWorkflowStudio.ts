@@ -50,7 +50,9 @@ export function useWorkflowStudio(initial: WorkflowV2Document) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [selected, setSelected] = useState("$trigger");
-  const [tab, setTab] = useState<"configure" | "palette" | "runs" | "test" | null>("configure");
+  const [tab, setTab] = useState<"configure" | "palette" | "runs" | "test" | "raptor" | null>(
+    "configure",
+  );
   const [past, setPast] = useState<WorkflowV2Definition[]>([]);
   const [future, setFuture] = useState<WorkflowV2Definition[]>([]);
   const [layoutRevision, setLayoutRevision] = useState(0);
@@ -133,7 +135,6 @@ export function useWorkflowStudio(initial: WorkflowV2Document) {
     if (lock.current || disabled) return;
     edit(next);
     select(focusId);
-    setTab(null);
     setLayoutRevision((value) => value + 1);
   }
   function add(type: ActionBlockKind, port?: string, edgeId?: string) {

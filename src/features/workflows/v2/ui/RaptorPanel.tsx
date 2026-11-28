@@ -1,13 +1,32 @@
-import { MessageSquare, X } from "lucide-react";
+import { Check, CircleAlert } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Textarea";
 import type { WorkflowV2Definition } from "@/features/blocks/contracts";
 import { useSharedBlocksMessages } from "@/features/blocks/sharedBlocksMessages";
-import { proposeRaptorEdit, raptorExamplePrompt } from "../raptor/authoring";
+import { raptorExamplePrompt } from "../raptor/authoring";
+import {
+  RAPTOR_HISTORY_LIMIT,
+  RAPTOR_MESSAGE_LIMIT,
+  type RaptorChatMessage,
+  type RaptorTurnRequest,
+  type RaptorTurnResult,
+} from "../raptor/chatContract";
 import styles from "./RaptorPanel.module.css";
 
-type Message = { id: number; speaker: "You" | "Raptor"; text: string };
+const suggestedPrompts = [
+  { label: "Use website enquiry example", prompt: raptorExamplePrompt },
+  { label: "Start manually and wait 5 minutes", prompt: "Start manually and wait 5 minutes." },
+];
+
+type Reply = {
+  message: string;
+  mode: RaptorTurnResult["mode"];
+  tools: (NonNullable<RaptorTurnResult["tools"]>[number] & { id: number })[];
+};
+
+type SubmittedPrompt = { id: number; text: string };
+type Turn = SubmittedPrompt & { reply: Reply };
 type Proposal = {
   base: WorkflowV2Definition;
   definition: WorkflowV2Definition;
@@ -18,191 +37,293 @@ export function RaptorPanel({
   definition,
   disabled,
   dirty,
+  open,
   onApply,
+  onSend,
+  onClose,
 }: {
   definition: WorkflowV2Definition;
   disabled: boolean;
   dirty: boolean;
+  open: boolean;
   onApply: (definition: WorkflowV2Definition, focusId?: string) => void;
+  onSend: (request: RaptorTurnRequest, signal: AbortSignal) => Promise<RaptorTurnResult>;
+  onClose?: () => void;
 }) {
   const { save } = useSharedBlocksMessages();
-  const id = useId();
-  const launch = useRef<HTMLButtonElement>(null);
-  const close = useRef<HTMLButtonElement>(null);
+  const inputId = useId();
   const composer = useRef<HTMLTextAreaElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
-  const preview = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  const activeRequest = useRef<AbortController | null>(null);
+  const turnId = useRef(0);
+  const composing = useRef(false);
   const [prompt, setPrompt] = useState("");
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [pending, setPending] = useState<SubmittedPrompt>();
   const [proposal, setProposal] = useState<Proposal>();
   const [applied, setApplied] = useState(false);
+  const [error, setError] = useState(false);
   const stale = proposal !== undefined && proposal.base !== definition;
+  const conversation = pending === undefined ? turns : [...turns, { ...pending, reply: null }];
 
   useEffect(() => {
-    if (open) {
-      const firstControl = composer.current?.disabled === true ? close.current : composer.current;
-      firstControl?.focus();
-    }
+    if (open) composer.current?.focus({ preventScroll: true });
   }, [open]);
 
   useEffect(() => {
-    if (open && messages.length > 0 && transcript.current) {
+    if (open && (turns.length > 0 || pending !== undefined) && transcript.current !== null) {
       transcript.current.scrollTop = transcript.current.scrollHeight;
     }
-  }, [messages, open]);
+  }, [open, pending, turns]);
 
   useEffect(() => {
-    if (proposal) preview.current?.focus();
-  }, [proposal]);
+    return () => {
+      const request = activeRequest.current;
+      activeRequest.current = null;
+      request?.abort();
+    };
+  }, []);
 
-  function closePanel() {
-    setOpen(false);
-    launch.current?.focus();
+  function stop() {
+    const request = activeRequest.current;
+    if (request === null || pending === undefined) return;
+    activeRequest.current = null;
+    request.abort();
+    setPending(undefined);
+    setPrompt((current) => current || pending.text);
+    composer.current?.focus();
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = prompt.trim();
-    if (disabled || text === "") return;
+    if (disabled || activeRequest.current !== null || text === "") return;
+
+    const controller = new AbortController();
+    const submitted = { id: turnId.current++, text };
     const working = proposal !== undefined && !stale ? proposal.definition : definition;
-    const result = proposeRaptorEdit(working, text);
-    setMessages((current) => [
-      ...current,
-      { id: current.length, speaker: "You", text },
-      { id: current.length + 1, speaker: "Raptor", text: result.message },
-    ]);
+    const messages = turns
+      .slice(-Math.floor((RAPTOR_HISTORY_LIMIT - 1) / 2))
+      .flatMap<RaptorChatMessage>((turn) => [
+        { role: "user", text: turn.text },
+        { role: "assistant", text: turn.reply.message.slice(0, RAPTOR_MESSAGE_LIMIT) },
+      ]);
+    messages.push({ role: "user", text });
+    activeRequest.current = controller;
+    setPending(submitted);
     setPrompt("");
-    setApplied(false);
-    if (result.definition !== undefined) {
-      setProposal({ base: definition, definition: result.definition, focusId: result.focusId });
-    }
+    setError(false);
     composer.current?.focus();
+
+    try {
+      const result = await onSend({ messages, definition: working }, controller.signal);
+      if (activeRequest.current !== controller) return;
+      setTurns((current) => [
+        ...current,
+        {
+          ...submitted,
+          reply: {
+            message: result.message,
+            mode: result.mode,
+            tools: result.tools?.map((tool, id) => ({ ...tool, id })) ?? [],
+          },
+        },
+      ]);
+      if (result.definition !== undefined) {
+        setProposal({
+          base: definition,
+          definition: result.definition,
+          focusId: result.focusId,
+        });
+      }
+    } catch {
+      if (activeRequest.current !== controller) return;
+      setError(true);
+      setPrompt((current) => current || text);
+    } finally {
+      if (activeRequest.current === controller) {
+        activeRequest.current = null;
+        setPending(undefined);
+      }
+    }
   }
 
   function previewOnCanvas() {
-    if (disabled || stale || proposal === undefined) return;
+    if (disabled || stale || proposal === undefined || activeRequest.current !== null) return;
+    composer.current?.focus();
     onApply(proposal.definition, proposal.focusId);
     setProposal(undefined);
     setApplied(true);
-    composer.current?.focus();
   }
 
   return (
-    <div className={styles.root}>
-      <Button
-        ref={launch}
-        className={styles.launch}
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => (open ? closePanel() : setOpen(true))}
+    <section
+      className={styles.panel}
+      hidden={!open}
+      aria-label="Raptor conversation panel"
+      onKeyDown={(event) => {
+        if (
+          event.key === "Escape" &&
+          onClose &&
+          !composing.current &&
+          !event.nativeEvent.isComposing &&
+          event.nativeEvent.keyCode !== 229
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      <div
+        ref={transcript}
+        className={styles.transcript}
+        role="log"
+        aria-label="Raptor conversation"
       >
-        <MessageSquare size={16} aria-hidden />
-        Raptor
-      </Button>
-      <section
-        id={id}
-        hidden={!open}
-        aria-labelledby={`${id}-title`}
-        className={styles.panel}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            closePanel();
-          }
-        }}
-      >
-        <header className={styles.header}>
-          <div>
-            <h2 id={`${id}-title`}>Raptor</h2>
-            <p>Local prototype for synthetic workflows</p>
-          </div>
-          <Button
-            ref={close}
-            size="icon"
-            variant="ghost"
-            aria-label="Close Raptor"
-            onClick={closePanel}
-          >
-            <X size={16} aria-hidden />
-          </Button>
-        </header>
-        <div
-          ref={transcript}
-          className={styles.transcript}
-          role="log"
-          aria-label="Raptor conversation"
-        >
-          {messages.length === 0 ? (
-            <div className={styles.start}>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={disabled}
-                onClick={() => {
-                  setPrompt(raptorExamplePrompt);
-                  composer.current?.focus();
-                }}
-              >
-                Use website enquiry example
-              </Button>
-              <p>Follow up with “Add a 10-minute wait before creating the lead.”</p>
-            </div>
-          ) : (
-            <ol className={styles.messages}>
-              {messages.map((message) => (
-                <li key={message.id} data-speaker={message.speaker} className={styles.message}>
-                  <strong>{message.speaker}</strong>
-                  <p>{message.text}</p>
-                </li>
+        {conversation.length === 0 ? (
+          <div className={styles.empty}>
+            <p>What workflow would you like to build?</p>
+            <p className={styles.modelHint}>
+              Raptor uses the workspace’s configured workflow model when available.
+            </p>
+            <div className={styles.suggestions}>
+              {suggestedPrompts.map(({ label, prompt: suggestion }) => (
+                <Button
+                  key={label}
+                  variant="outline"
+                  size="sm"
+                  disabled={disabled}
+                  onClick={() => {
+                    setPrompt(suggestion);
+                    composer.current?.focus();
+                  }}
+                >
+                  {label}
+                </Button>
               ))}
-            </ol>
+            </div>
+          </div>
+        ) : (
+          <ol className={styles.turns}>
+            {conversation.map(({ id, text, reply }) => (
+              <li key={id} className={styles.turn}>
+                <div className={styles.userMessage}>
+                  <span className="sr-only">You</span>
+                  <p dir="auto">{text}</p>
+                </div>
+                {reply === null ? (
+                  <p className={styles.processing}>Working on your workflow…</p>
+                ) : (
+                  <div className={styles.assistantMessage}>
+                    <div className={styles.speaker}>
+                      <strong>Raptor</strong>
+                      {reply.mode === "local" && <span>Local mode</span>}
+                    </div>
+                    {reply.tools.length > 0 && (
+                      <ul className={styles.tools} aria-label="Tool activity">
+                        {reply.tools.map((tool) => (
+                          <li key={tool.id} data-state={tool.state}>
+                            {tool.state === "completed" ? (
+                              <Check size={14} aria-hidden />
+                            ) : (
+                              <CircleAlert size={14} aria-hidden />
+                            )}
+                            <span dir="auto">
+                              <span className="sr-only">
+                                {tool.state === "failed" ? "Failed. " : "Completed. "}
+                              </span>
+                              {tool.label}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <p dir="auto">{reply.message}</p>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+      {error && (
+        <p className={styles.error} role="alert">
+          Raptor could not respond. Send your request again to retry.
+        </p>
+      )}
+      <div className={styles.reviewStatus} role="status">
+        {stale ? (
+          <p>
+            The workflow changed on the canvas. Send your request again to refresh the proposal.
+          </p>
+        ) : applied && dirty ? (
+          <p>
+            Previewed on the canvas. Choose <strong>{save}</strong> in the toolbar to keep it for
+            review.
+          </p>
+        ) : null}
+      </div>
+      {proposal !== undefined && !stale && (
+        <div className={styles.proposal}>
+          <span>Workflow proposal</span>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={disabled || pending !== undefined}
+            onClick={previewOnCanvas}
+          >
+            Preview on canvas
+          </Button>
+        </div>
+      )}
+      <form className={styles.form} onSubmit={(event) => void submit(event)}>
+        <label htmlFor={inputId} className="sr-only">
+          Describe a workflow or change
+        </label>
+        <Textarea
+          ref={composer}
+          id={inputId}
+          className={styles.prompt}
+          dir="auto"
+          rows={2}
+          maxLength={RAPTOR_MESSAGE_LIMIT}
+          placeholder="Describe a workflow or change…"
+          value={prompt}
+          disabled={disabled}
+          onChange={(event) => setPrompt(event.target.value)}
+          onCompositionStart={() => {
+            composing.current = true;
+          }}
+          onCompositionEnd={() => {
+            composing.current = false;
+          }}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              !event.shiftKey &&
+              !composing.current &&
+              !event.nativeEvent.isComposing &&
+              event.nativeEvent.keyCode !== 229
+            ) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
+        />
+        <div className={styles.controls}>
+          <span>Enter to send. Shift+Enter for a new line.</span>
+          {pending === undefined ? (
+            <Button type="submit" size="sm" disabled={disabled || prompt.trim() === ""}>
+              Send
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" onClick={stop}>
+              Stop
+            </Button>
           )}
         </div>
-        <div className={styles.review} role="status">
-          {stale ? (
-            <p>
-              The workflow changed on the canvas. Send your request again to refresh the proposal.
-            </p>
-          ) : applied && dirty ? (
-            <p>
-              Previewed on the canvas. Choose <strong>{save}</strong> in the toolbar to keep it for
-              review.
-            </p>
-          ) : null}
-        </div>
-        {proposal !== undefined && !stale && (
-          <div className={styles.proposal}>
-            <Button
-              ref={preview}
-              size="sm"
-              variant="outline"
-              disabled={disabled}
-              onClick={previewOnCanvas}
-            >
-              Preview on canvas
-            </Button>
-          </div>
-        )}
-        <form className={styles.form} onSubmit={submit}>
-          <label htmlFor={`${id}-input`}>Describe a workflow or change</label>
-          <Textarea
-            ref={composer}
-            id={`${id}-input`}
-            className={styles.prompt}
-            dir="auto"
-            rows={2}
-            maxLength={1000}
-            value={prompt}
-            disabled={disabled}
-            onChange={(event) => setPrompt(event.target.value)}
-          />
-          <Button type="submit" size="sm" disabled={disabled || prompt.trim() === ""}>
-            Send
-          </Button>
-        </form>
-      </section>
-    </div>
+      </form>
+    </section>
   );
 }
