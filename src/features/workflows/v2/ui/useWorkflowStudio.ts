@@ -129,6 +129,13 @@ export function useWorkflowStudio(initial: WorkflowV2Document) {
     setSelected(id);
     setReveal(revealNode ? { id, nonce: ++revealNonce.current } : undefined);
   }
+  function previewDefinition(next: WorkflowV2Definition, focusId = "$trigger") {
+    if (lock.current || disabled) return;
+    edit(next);
+    select(focusId);
+    setTab(null);
+    setLayoutRevision((value) => value + 1);
+  }
   function add(type: ActionBlockKind, port?: string, edgeId?: string) {
     if (document.draft.nodes.length >= 100) {
       setError(L.invalid);
@@ -367,6 +374,7 @@ export function useWorkflowStudio(initial: WorkflowV2Document) {
     tab,
     setTab,
     edit,
+    previewDefinition,
     add,
     replace,
     duplicate,

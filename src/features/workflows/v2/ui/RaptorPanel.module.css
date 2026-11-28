@@ -1,0 +1,136 @@
+.root {
+  position: absolute;
+  z-index: 8;
+  right: 14px;
+  inset-block-end: 14px;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 8px;
+  max-inline-size: calc(100% - 28px);
+  pointer-events: none;
+}
+
+.launch,
+.panel {
+  pointer-events: auto;
+  box-shadow: var(--workflow-shadow-strong);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  inline-size: min(360px, calc(100vw - 28px));
+  max-inline-size: 100%;
+  max-block-size: min(31rem, 63dvh);
+  overflow: auto;
+  border: 1px solid var(--workflow-border-strong);
+  border-radius: 10px;
+  background: var(--workflow-panel-surface);
+  line-height: 1.45;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 9px 9px 14px;
+  border-block-end: 1px solid var(--workflow-border-medium);
+}
+
+.header h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.header p,
+.start p {
+  color: var(--workflow-secondary-text);
+  font-size: 12px;
+}
+
+.transcript {
+  min-block-size: 4rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px;
+  scrollbar-width: thin;
+}
+
+.start,
+.messages {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.message {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.message strong {
+  color: var(--workflow-accent-text);
+  font-size: 12px;
+}
+
+.message[data-speaker="You"] strong {
+  color: var(--workflow-secondary-text);
+}
+
+.message p {
+  white-space: pre-wrap;
+}
+
+.review,
+.proposal {
+  flex-shrink: 0;
+  margin-inline: 14px;
+}
+
+.review p,
+.proposal {
+  margin-block-end: 10px;
+}
+
+.review p {
+  color: var(--workflow-secondary-text);
+  font-size: 12px;
+}
+
+.form {
+  display: grid;
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 10px 14px 12px;
+  border-block-start: 1px solid var(--workflow-border-medium);
+}
+
+.form label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.form button {
+  justify-self: end;
+}
+
+textarea.prompt {
+  min-block-size: 3rem;
+  max-block-size: 6rem;
+  resize: none;
+}
+
+@media (max-width: 600px) {
+  textarea.prompt {
+    font-size: 16px;
+  }
+}

@@ -2,6 +2,10 @@ import { resolveVersion } from "@/features/release/resolveVersion";
 import { declareWebIdentity } from "@/features/release/webIdentity";
 import packageJson from "../../package.json";
 
+export function frontendDevelopmentMode(): boolean {
+  return process.env.NODE_ENV === "development";
+}
+
 export function parseHttpOrigin(value: string): string | null {
   if (!URL.canParse(value)) return null;
   const url = new URL(value);

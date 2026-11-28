@@ -14,6 +14,7 @@ import editorStyles from "@/features/workflows/ui/workflowEditor.module.css";
 import inspectorStyles from "@/features/workflows/ui/workflowInspector.module.css";
 import "@/features/workflows/ui/workflowTheme.css";
 import { useFormatters } from "@/lib/useFormatters";
+import { RaptorPanel } from "./RaptorPanel";
 import { StudioActionPicker, type StudioActionRequest } from "./StudioActionPicker";
 import { StudioConnections } from "./StudioConnections";
 import { StudioLiveDialog } from "./StudioLiveDialog";
@@ -380,10 +381,12 @@ export function WorkflowStudio({
   initial,
   returnTo = "/workflows",
   initialHistory = false,
+  raptorEnabled = false,
 }: {
   initial: WorkflowV2Document;
   returnTo?: string;
   initialHistory?: boolean;
+  raptorEnabled?: boolean;
 }) {
   const model = useWorkflowStudio(initial);
   const { locale } = useLocalePreferences();
@@ -444,37 +447,50 @@ export function WorkflowStudio({
           panelLabel={panelTitle}
           onClose={closePanel}
           canvas={
-            <WorkflowStudioCanvas
-              definition={model.document.draft}
-              selected={model.tab === null ? "" : model.selected}
-              onSelect={(id) => {
-                model.select(id);
-                model.setTab("configure");
-              }}
-              onClearSelection={() => model.setTab(null)}
-              onInsert={(source, port, edgeId) => {
-                model.select(source);
-                setRequest({ kind: "insert", port, edgeId });
-                model.setTab("palette");
-              }}
-              onChangeType={(id) => {
-                model.select(id);
-                setRequest({ kind: "replace", id });
-                model.setTab("palette");
-              }}
-              onDuplicate={model.duplicate}
-              pending={
-                model.tab === "palette" &&
-                request?.kind !== "replace" &&
-                request?.edgeId === undefined
-                  ? { source: model.selected, port: request?.port ?? "next" }
-                  : undefined
-              }
-              onChange={model.edit}
-              disabled={model.disabled}
-              reveal={model.reveal}
-              layoutRevision={model.layoutRevision}
-            />
+            <>
+              <WorkflowStudioCanvas
+                definition={model.document.draft}
+                selected={model.tab === null ? "" : model.selected}
+                onSelect={(id) => {
+                  model.select(id);
+                  model.setTab("configure");
+                }}
+                onClearSelection={() => model.setTab(null)}
+                onInsert={(source, port, edgeId) => {
+                  model.select(source);
+                  setRequest({ kind: "insert", port, edgeId });
+                  model.setTab("palette");
+                }}
+                onChangeType={(id) => {
+                  model.select(id);
+                  setRequest({ kind: "replace", id });
+                  model.setTab("palette");
+                }}
+                onDuplicate={model.duplicate}
+                pending={
+                  model.tab === "palette" &&
+                  request?.kind !== "replace" &&
+                  request?.edgeId === undefined
+                    ? { source: model.selected, port: request?.port ?? "next" }
+                    : undefined
+                }
+                onChange={model.edit}
+                disabled={model.disabled}
+                reveal={model.reveal}
+                layoutRevision={model.layoutRevision}
+              />
+              {raptorEnabled && model.capabilities.edit && !model.archived && (
+                <RaptorPanel
+                  definition={model.document.draft}
+                  disabled={model.disabled}
+                  dirty={model.dirty}
+                  onApply={(definition, focusId) => {
+                    setRequest(undefined);
+                    model.previewDefinition(definition, focusId);
+                  }}
+                />
+              )}
+            </>
           }
         >
           {model.tab !== null && (
