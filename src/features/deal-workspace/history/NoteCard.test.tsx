@@ -53,6 +53,39 @@ it("renders the note body and an inline pin control", () => {
   render(<NoteCard {...base} />);
   expect(screen.getByText("Called the buyer")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /pin/i })).toBeInTheDocument();
+  expect(screen.queryByText("Research details")).not.toBeInTheDocument();
+});
+
+it("summarizes an imported research note and keeps its sources and original edit text", async () => {
+  const user = userEvent.setup();
+  const body = [
+    "PITANT R24 sales research — research-qualified account; no active purchase or outreach permission inferred.",
+    "Score / tier: 66 / C; buying signal: S3",
+    "Outreach: review required; public contact information is not consent.",
+    "Proposed R24 application: Temperature history alongside furnace panels.",
+    "Evidence sources:",
+    " - https://example.com/furnace-panels",
+  ].join("\n");
+
+  render(<NoteCard {...base} body={body} />);
+
+  expect(screen.getByRole("heading", { name: "R24 application" })).toBeVisible();
+  expect(screen.getByText("Temperature history alongside furnace panels.")).toBeVisible();
+  expect(screen.getByText("Score 66 · Tier C")).toBeVisible();
+  expect(screen.getByText("Outreach review required")).toBeVisible();
+  const summary = screen.getByText("Research details");
+  expect(summary.closest("details")).not.toHaveAttribute("open");
+
+  await user.click(summary);
+  expect(summary.closest("details")).toHaveAttribute("open");
+  expect(screen.getByRole("link", { name: "https://example.com/furnace-panels" })).toHaveAttribute(
+    "href",
+    "https://example.com/furnace-panels",
+  );
+
+  await user.click(screen.getByRole("button", { name: /more actions/i }));
+  await user.click(screen.getByRole("menuitem", { name: /edit/i }));
+  expect(screen.getByRole("textbox", { name: /note/i })).toHaveValue(body);
 });
 
 it("renders a URL in the body as a link that opens in a new tab, punctuation left outside", () => {

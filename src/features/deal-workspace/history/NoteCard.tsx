@@ -29,11 +29,9 @@ import { useAppTranslations } from "@/features/i18n/LocaleProvider";
 import { readCsrfToken } from "@/utils/csrfCookie";
 import { AttributionLine } from "./AttributionLine";
 import { NoteComments } from "./NoteComments";
+import { ResearchNoteDetails, ResearchNoteSummary } from "./ResearchNoteContent";
+import { parseResearchNote } from "./researchNote";
 
-// Note card (Pipedrive parity): pale-amber body + attribution, with an always-visible
-// inline Pin and a "…" menu (Edit, Delete). Edit swaps the body for a textarea; Delete
-// opens a shadcn confirm Dialog. Pin/edit/delete are optimistic where cheap and call
-// onChanged to invalidate the notes query on success.
 export function NoteCard({
   id,
   body,
@@ -105,9 +103,10 @@ export function NoteCard({
 
   const commentScope =
     isCommentableEntityType(entityType) && entityId !== undefined ? { entityType, entityId } : null;
+  const research = parseResearchNote(body);
 
   return (
-    <div className="rounded-md border bg-warning/10 px-3 py-2 transition-colors hover:border-ring/40">
+    <div className="rounded-md border border-border bg-card px-4 py-3 text-card-foreground">
       {editing ? (
         <div>
           <textarea
@@ -139,53 +138,63 @@ export function NoteCard({
           </div>
         </div>
       ) : (
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="whitespace-pre-wrap text-pretty text-sm text-foreground">
-              <LinkifiedText text={body} />
-            </p>
-            <AttributionLine at={at} actorName={actorName} />
-          </div>
-          <button
-            type="button"
-            aria-label={
-              isPinned ? translateSales("unpin_note_0f6ed") : translateSales("pin_note_95331")
-            }
-            aria-pressed={isPinned}
-            disabled={busy}
-            onClick={() => void togglePin()}
-            className={
-              isPinned
-                ? "shrink-0 rounded p-1 text-primary hover:bg-accent"
-                : "shrink-0 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-            }
-          >
-            <Pin aria-hidden="true" className="h-4 w-4" />
-          </button>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              aria-label={translateSales("more_actions_f8d46")}
-              className="relative shrink-0 rounded p-1 text-muted-foreground after:absolute after:-inset-2 after:content-[''] hover:bg-accent hover:text-foreground"
-            >
-              <Ellipsis aria-hidden="true" className="h-4 w-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              aria-label={translateSales("more_actions_f8d46")}
-              className="min-w-40"
-            >
-              <DropdownMenuItem onSelect={() => setEditing(true)}>
-                {translateSales("edit_464c4")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => setConfirmOpen(true)}
-                className="text-destructive focus:text-destructive"
+        <>
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              {research ? (
+                <ResearchNoteSummary note={research} />
+              ) : (
+                <p
+                  dir="auto"
+                  className="max-w-[76ch] whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed"
+                >
+                  <LinkifiedText text={body} />
+                </p>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-0.5">
+              <button
+                type="button"
+                aria-label={
+                  isPinned ? translateSales("unpin_note_0f6ed") : translateSales("pin_note_95331")
+                }
+                aria-pressed={isPinned}
+                disabled={busy}
+                onClick={() => void togglePin()}
+                className={`grid size-8 place-items-center rounded-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                  isPinned ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                }`}
               >
-                {translateSales("delete_e2d0a")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+                <Pin aria-hidden="true" className="size-4" />
+              </button>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  aria-label={translateSales("more_actions_f8d46")}
+                  className="grid size-8 place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <Ellipsis aria-hidden="true" className="size-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  aria-label={translateSales("more_actions_f8d46")}
+                  className="min-w-40"
+                >
+                  <DropdownMenuItem onSelect={() => setEditing(true)}>
+                    {translateSales("edit_464c4")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => setConfirmOpen(true)}
+                    className="text-destructive focus:text-destructive"
+                  >
+                    {translateSales("delete_e2d0a")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+          {research && <ResearchNoteDetails note={research} />}
+          <AttributionLine at={at} actorName={actorName} />
+        </>
       )}
 
       {commentScope !== null && (

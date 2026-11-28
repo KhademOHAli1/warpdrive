@@ -573,6 +573,23 @@
     "primary": "Primary",
     "contactPoint": "{value} ({metadata})"
   },
+  "researchNote": {
+    "application": "R24 application",
+    "score": "Score / tier",
+    "scoreAndTier": "Score {score, number} · Tier {tier}",
+    "outreachReview": "Outreach review required",
+    "details": "Research details",
+    "outreach": "Outreach",
+    "buyingSignal": "Buying signal",
+    "groups": {
+      "account": "Account and equipment",
+      "nextSteps": "Commercial fit and next steps",
+      "verification": "Verification and limitations",
+      "contactRoutes": "Published contact routes",
+      "sources": "Sources",
+      "other": "Additional research"
+    }
+  },
   "sourceChannels": {
     "outbound": "Outbound",
     "inbound": "Inbound",

@@ -573,6 +573,23 @@
     "primary": "اصلی",
     "contactPoint": "{value} ({metadata})"
   },
+  "researchNote": {
+    "application": "کاربرد R24",
+    "score": "امتیاز / رده",
+    "scoreAndTier": "امتیاز {score, number} · ردهٔ {tier}",
+    "outreachReview": "پیش از تماس باید بررسی شود",
+    "details": "جزئیات پژوهش",
+    "outreach": "تماس با مشتری احتمالی",
+    "buyingSignal": "نشانهٔ خرید",
+    "groups": {
+      "account": "شرکت و تجهیزات",
+      "nextSteps": "فرصت تجاری و گام‌های بعدی",
+      "verification": "راستی‌آزمایی و محدودیت‌ها",
+      "contactRoutes": "راه‌های ارتباطی منتشرشده",
+      "sources": "منابع",
+      "other": "یافته‌های تکمیلی"
+    }
+  },
   "sourceChannels": {
     "outbound": "ارتباط‌گیری مستقیم",
     "inbound": "درخواست ورودی",

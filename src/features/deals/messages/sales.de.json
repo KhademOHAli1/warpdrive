@@ -573,6 +573,23 @@
     "primary": "Primär",
     "contactPoint": "{value} ({metadata})"
   },
+  "researchNote": {
+    "application": "R24-Anwendung",
+    "score": "Punktzahl / Stufe",
+    "scoreAndTier": "{score, number} Punkte · Stufe {tier}",
+    "outreachReview": "Prüfung vor Kontaktaufnahme erforderlich",
+    "details": "Recherchedetails",
+    "outreach": "Kontaktaufnahme",
+    "buyingSignal": "Kaufsignal",
+    "groups": {
+      "account": "Unternehmen und Anlagen",
+      "nextSteps": "Geschäftspotenzial und nächste Schritte",
+      "verification": "Prüfstand und Einschränkungen",
+      "contactRoutes": "Veröffentlichte Kontaktmöglichkeiten",
+      "sources": "Quellen",
+      "other": "Weitere Rechercheergebnisse"
+    }
+  },
   "sourceChannels": {
     "outbound": "Outbound",
     "inbound": "Inbound",
