@@ -73,7 +73,7 @@ Compose waits for local liveness at `/api/health`. Check `/api/readyz` separatel
 ### Qualification checklist
 
 1. Render and start the Web-only project. Verify the Web image is pinned, runs as its non-root image user and starts as the sole service.
-2. Inspect the Web environment for the four presentation settings. Confirm database, storage, provider and native authentication credentials stay in backend services.
+2. Inspect the Web environment for the approved presentation settings, including the optional Raptor mode. Confirm database, storage, provider and native authentication credentials stay in backend services.
 3. Verify that Web liveness and identity respond with Core unavailable. Confirm the readiness probe returns a safe failure code and recovers when Core returns.
 4. Check the configured upstream pairing. Reject a wrong proxy token and a public origin different from Core's `BASE_URL`.
 5. Serve login and an authenticated SSR page through the public origin. Confirm the session cookie survives and the existing CSRF check guards a durable write.

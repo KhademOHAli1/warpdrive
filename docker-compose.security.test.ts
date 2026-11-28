@@ -40,6 +40,7 @@ describe("standalone Web runtime", () => {
       "CORE_PROXY_TOKEN",
       "WEB_PUBLIC_ORIGIN",
       "FRONTEND_TRUSTED_PROXY_HEADER",
+      "RAPTOR_AUTHORING_MODE",
     ]);
     expect(webEnv).toContain("WEB_PUBLIC_ORIGIN=");
   });
