@@ -1,4 +1,4 @@
-import { Check, CircleAlert } from "lucide-react";
+import { ArrowDown, Check, CircleAlert } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Textarea";
@@ -12,7 +12,9 @@ import {
   type RaptorTurnRequest,
   type RaptorTurnResult,
 } from "../raptor/chatContract";
+import { RaptorCopyReply } from "./RaptorCopyReply";
 import styles from "./RaptorPanel.module.css";
+import { useRaptorTranscript } from "./useRaptorTranscript";
 
 const suggestedPrompts = [
   { label: "Use website enquiry example", prompt: raptorExamplePrompt },
@@ -53,7 +55,9 @@ export function RaptorPanel({
   const { save } = useSharedBlocksMessages();
   const inputId = useId();
   const composer = useRef<HTMLTextAreaElement>(null);
-  const transcript = useRef<HTMLDivElement>(null);
+  const transcriptViewport = useRef<HTMLDivElement>(null);
+  const transcriptContent = useRef<HTMLDivElement>(null);
+  const transcript = useRaptorTranscript(open, transcriptViewport, transcriptContent);
   const activeRequest = useRef<AbortController | null>(null);
   const turnId = useRef(0);
   const composing = useRef(false);
@@ -69,12 +73,6 @@ export function RaptorPanel({
   useEffect(() => {
     if (open) composer.current?.focus({ preventScroll: true });
   }, [open]);
-
-  useEffect(() => {
-    if (open && (turns.length > 0 || pending !== undefined) && transcript.current !== null) {
-      transcript.current.scrollTop = transcript.current.scrollHeight;
-    }
-  }, [open, pending, turns]);
 
   useEffect(() => {
     return () => {
@@ -110,6 +108,7 @@ export function RaptorPanel({
       ]);
     messages.push({ role: "user", text });
     activeRequest.current = controller;
+    transcript.followNextMessage();
     setPending(submitted);
     setPrompt("");
     setError(false);
@@ -175,76 +174,96 @@ export function RaptorPanel({
         }
       }}
     >
-      <div
-        ref={transcript}
-        className={styles.transcript}
-        role="log"
-        aria-label="Raptor conversation"
-      >
-        {conversation.length === 0 ? (
-          <div className={styles.empty}>
-            <p>What workflow would you like to build?</p>
-            <p className={styles.modelHint}>
-              Raptor uses the workspace’s configured workflow model when available.
-            </p>
-            <div className={styles.suggestions}>
-              {suggestedPrompts.map(({ label, prompt: suggestion }) => (
-                <Button
-                  key={label}
-                  variant="outline"
-                  size="sm"
-                  disabled={disabled}
-                  onClick={() => {
-                    setPrompt(suggestion);
-                    composer.current?.focus();
-                  }}
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <ol className={styles.turns}>
-            {conversation.map(({ id, text, reply }) => (
-              <li key={id} className={styles.turn}>
-                <div className={styles.userMessage}>
-                  <span className="sr-only">You</span>
-                  <p dir="auto">{text}</p>
+      <div className={styles.transcriptFrame}>
+        <div
+          ref={transcriptViewport}
+          className={styles.transcript}
+          role="log"
+          aria-label="Raptor conversation"
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users can scroll the conversation
+          tabIndex={0}
+          onScroll={(event) => transcript.readPosition(event.currentTarget)}
+        >
+          <div ref={transcriptContent} className={styles.transcriptContent}>
+            {conversation.length === 0 ? (
+              <div className={styles.empty}>
+                <p>What workflow would you like to build?</p>
+                <p className={styles.modelHint}>
+                  Raptor uses the workspace’s configured workflow model when available.
+                </p>
+                <div className={styles.suggestions}>
+                  {suggestedPrompts.map(({ label, prompt: suggestion }) => (
+                    <Button
+                      key={label}
+                      variant="outline"
+                      size="sm"
+                      disabled={disabled}
+                      onClick={() => {
+                        setPrompt(suggestion);
+                        composer.current?.focus();
+                      }}
+                    >
+                      {label}
+                    </Button>
+                  ))}
                 </div>
-                {reply === null ? (
-                  <p className={styles.processing}>Working on your workflow…</p>
-                ) : (
-                  <div className={styles.assistantMessage}>
-                    <div className={styles.speaker}>
-                      <strong>Raptor</strong>
-                      {reply.mode === "local" && <span>Local mode</span>}
+              </div>
+            ) : (
+              <ol className={styles.turns}>
+                {conversation.map(({ id, text, reply }) => (
+                  <li key={id} className={styles.turn}>
+                    <div className={styles.userMessage}>
+                      <span className="sr-only">You</span>
+                      <p dir="auto">{text}</p>
                     </div>
-                    {reply.tools.length > 0 && (
-                      <ul className={styles.tools} aria-label="Tool activity">
-                        {reply.tools.map((tool) => (
-                          <li key={tool.id} data-state={tool.state}>
-                            {tool.state === "completed" ? (
-                              <Check size={14} aria-hidden />
-                            ) : (
-                              <CircleAlert size={14} aria-hidden />
-                            )}
-                            <span dir="auto">
-                              <span className="sr-only">
-                                {tool.state === "failed" ? "Failed. " : "Completed. "}
-                              </span>
-                              {tool.label}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
+                    {reply === null ? (
+                      <p className={styles.processing}>Working on your workflow…</p>
+                    ) : (
+                      <div className={styles.assistantMessage}>
+                        <div className={styles.speaker}>
+                          <strong>Raptor</strong>
+                          {reply.mode === "local" && <span>Local mode</span>}
+                          <RaptorCopyReply text={reply.message} />
+                        </div>
+                        {reply.tools.length > 0 && (
+                          <ul className={styles.tools} aria-label="Tool activity">
+                            {reply.tools.map((tool) => (
+                              <li key={tool.id} data-state={tool.state}>
+                                {tool.state === "completed" ? (
+                                  <Check size={14} aria-hidden />
+                                ) : (
+                                  <CircleAlert size={14} aria-hidden />
+                                )}
+                                <span dir="auto">
+                                  <span className="sr-only">
+                                    {tool.state === "failed" ? "Failed. " : "Completed. "}
+                                  </span>
+                                  {tool.label}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        <p dir="auto">{reply.message}</p>
+                      </div>
                     )}
-                    <p dir="auto">{reply.message}</p>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ol>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </div>
+        {transcript.showJump && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className={styles.jump}
+            onClick={() => transcript.followLatest(true)}
+          >
+            <ArrowDown size={14} aria-hidden />
+            Jump to latest
+          </Button>
         )}
       </div>
       {error && (
@@ -281,47 +300,49 @@ export function RaptorPanel({
         <label htmlFor={inputId} className="sr-only">
           Describe a workflow or change
         </label>
-        <Textarea
-          ref={composer}
-          id={inputId}
-          className={styles.prompt}
-          dir="auto"
-          rows={2}
-          maxLength={RAPTOR_MESSAGE_LIMIT}
-          placeholder="Describe a workflow or change…"
-          value={prompt}
-          disabled={disabled}
-          onChange={(event) => setPrompt(event.target.value)}
-          onCompositionStart={() => {
-            composing.current = true;
-          }}
-          onCompositionEnd={() => {
-            composing.current = false;
-          }}
-          onKeyDown={(event) => {
-            if (
-              event.key === "Enter" &&
-              !event.shiftKey &&
-              !composing.current &&
-              !event.nativeEvent.isComposing &&
-              event.nativeEvent.keyCode !== 229
-            ) {
-              event.preventDefault();
-              event.currentTarget.form?.requestSubmit();
-            }
-          }}
-        />
-        <div className={styles.controls}>
-          <span>Enter to send. Shift+Enter for a new line.</span>
-          {pending === undefined ? (
-            <Button type="submit" size="sm" disabled={disabled || prompt.trim() === ""}>
-              Send
-            </Button>
-          ) : (
-            <Button variant="outline" size="sm" onClick={stop}>
-              Stop
-            </Button>
-          )}
+        <div className={styles.composerSurface}>
+          <Textarea
+            ref={composer}
+            id={inputId}
+            className={styles.prompt}
+            dir="auto"
+            rows={2}
+            maxLength={RAPTOR_MESSAGE_LIMIT}
+            placeholder="Describe a workflow or change…"
+            value={prompt}
+            disabled={disabled}
+            onChange={(event) => setPrompt(event.target.value)}
+            onCompositionStart={() => {
+              composing.current = true;
+            }}
+            onCompositionEnd={() => {
+              composing.current = false;
+            }}
+            onKeyDown={(event) => {
+              if (
+                event.key === "Enter" &&
+                !event.shiftKey &&
+                !composing.current &&
+                !event.nativeEvent.isComposing &&
+                event.nativeEvent.keyCode !== 229
+              ) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
+          />
+          <div className={styles.controls}>
+            <span>Enter to send. Shift+Enter for a new line.</span>
+            {pending === undefined ? (
+              <Button type="submit" size="sm" disabled={disabled || prompt.trim() === ""}>
+                Send
+              </Button>
+            ) : (
+              <Button variant="outline" size="sm" onClick={stop}>
+                Stop
+              </Button>
+            )}
+          </div>
         </div>
       </form>
     </section>
