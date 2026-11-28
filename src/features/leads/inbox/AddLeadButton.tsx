@@ -1,8 +1,9 @@
 "use client";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import Link from "next/link";
 import type React from "react";
 import { useState } from "react";
+import { Button } from "@/components/ui/Button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,9 +21,7 @@ export interface AddLeadButtonProps {
   onCreated: () => void;
 }
 
-// "Lead" split button (Pipedrive parity): primary segment opens the Add lead dialog; the attached
-// caret opens an options menu with "New lead" and (when permitted) "Import leads" (the latter
-// links to /settings/import, now that the import wizard route exists).
+// The split menu exposes import alongside creation when the actor can import.
 export function AddLeadButton({
   baseCurrency,
   canImport,
@@ -34,18 +33,19 @@ export function AddLeadButton({
 
   return (
     <>
-      <div className="relative inline-flex">
-        <button
-          type="button"
+      <div className="inline-flex shrink-0">
+        <Button
           onClick={() => setOpen(true)}
-          className="rounded-s-md bg-action px-3 py-1.5 text-sm font-medium text-action-foreground transition-[opacity,scale] duration-150 ease-out hover:opacity-90 active:scale-[0.96] motion-reduce:transition-opacity"
+          static
+          className="relative rounded-e-none px-3 focus-visible:z-10 max-sm:h-11"
         >
-          {tLeads("lead")}
-        </button>
+          <Plus aria-hidden="true" className="size-4" />
+          {tLeads("addLead")}
+        </Button>
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label={tLeads("addLeadOptions")}
-            className="rounded-e-md border-s border-action-foreground/20 bg-action px-1.5 py-1.5 text-action-foreground transition-[opacity,scale] duration-150 ease-out hover:opacity-90 active:scale-[0.96] motion-reduce:transition-opacity"
+            className="relative inline-flex min-w-8 items-center justify-center rounded-e-md border-s border-action-foreground/20 bg-action text-action-foreground transition-opacity hover:opacity-90 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-w-11 motion-reduce:transition-none"
           >
             <ChevronDown aria-hidden="true" className="h-4 w-4" />
           </DropdownMenuTrigger>

@@ -1,9 +1,11 @@
 "use client";
+import { ChevronDown } from "lucide-react";
 import type React from "react";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { useAppTranslations } from "@/features/i18n/LocaleProvider";
 import { mergeLabelOptions } from "@/features/labels/mergeLabelOptions";
 import { trpc } from "@/lib/trpc-client";
+import { cn } from "@/lib/utils";
 import type { LeadNextActivityBucket } from "../schemas";
 import { POP_ITEM, PopMenu } from "./PopMenu";
 
@@ -16,8 +18,21 @@ export interface OwnerFilter {
   onChange: (ids: string[]) => void;
 }
 
-const TRIGGER =
-  "flex items-center gap-1 rounded-md border bg-card px-2.5 py-1 text-sm hover:bg-accent";
+function filterTrigger(label: string): React.ReactNode {
+  return (
+    <>
+      <span>{label}</span>
+      <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+    </>
+  );
+}
+
+function triggerClass(active: boolean): string {
+  return cn(
+    "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm text-muted-foreground hover:bg-accent hover:text-foreground",
+    active && "border-foreground/20 bg-muted font-medium text-foreground",
+  );
+}
 
 function toggle<T>(list: readonly T[], item: T): T[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
@@ -28,13 +43,13 @@ function OwnerMenu({ owner }: { owner: OwnerFilter }): React.ReactNode {
 
   const label =
     owner.selected.length === 0
-      ? tLeads("everyone")
+      ? tLeads("owner")
       : tLeads("ownerCount", { count: owner.selected.length });
   return (
     <PopMenu
       triggerLabel={tLeads("ownerFilter")}
-      triggerClassName={TRIGGER}
-      trigger={<span>{label}</span>}
+      triggerClassName={triggerClass(owner.selected.length > 0)}
+      trigger={filterTrigger(label)}
     >
       {() => (
         <div className="max-h-64 overflow-auto">
@@ -102,8 +117,8 @@ export function LeadFilters({
     <>
       <PopMenu
         triggerLabel={tLeads("labelFilter")}
-        triggerClassName={TRIGGER}
-        trigger={<span>{labelText}</span>}
+        triggerClassName={triggerClass(labelKeys.length > 0)}
+        trigger={filterTrigger(labelText)}
       >
         {() => (
           <div>
@@ -129,8 +144,8 @@ export function LeadFilters({
 
       <PopMenu
         triggerLabel={tLeads("nextActivityFilter")}
-        triggerClassName={TRIGGER}
-        trigger={<span>{naText}</span>}
+        triggerClassName={triggerClass(nextActivity !== null)}
+        trigger={filterTrigger(naText)}
       >
         {(close) => (
           <div>

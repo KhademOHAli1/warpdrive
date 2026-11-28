@@ -48,7 +48,7 @@ export function LeadsEmpty({
         title={state.title}
         body={state.body}
         action={
-          <Button size="sm" onClick={onAction}>
+          <Button size="sm" variant="outline" onClick={onAction}>
             {state.action}
           </Button>
         }

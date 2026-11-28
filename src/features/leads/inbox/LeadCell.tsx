@@ -1,5 +1,4 @@
 "use client";
-import { TriangleAlert } from "lucide-react";
 import type React from "react";
 import { CustomFieldCell } from "@/components/data-table/CustomFieldCell";
 import {
@@ -12,6 +11,7 @@ import type { ResolvedLabel } from "@/features/labels/resolveLabels";
 import { useLabelChipResolver } from "@/features/labels/useLabelChipResolver";
 import { sourceOriginLabel } from "@/features/leads/sourceLabels";
 import { useFormatters } from "@/lib/useFormatters";
+import { cn } from "@/lib/utils";
 import type { LeadRow } from "../leadRepo";
 import type { LeadColumn } from "./columns";
 import { nextActivityState } from "./nextActivityState";
@@ -30,21 +30,18 @@ function NextActivity({
 
   const format = useFormatters();
   if (at === null) {
-    return (
-      <span className="flex items-center gap-1 text-warning">
-        <TriangleAlert aria-hidden="true" className="h-3.5 w-3.5" />
-        {tLeads("noActivity")}
-      </span>
-    );
+    return <span className="whitespace-nowrap text-muted-foreground">{tLeads("noActivity")}</span>;
   }
   // Pre-mount `now` is null (server + first client render): render the date with no time-based
   // color so SSR and hydration agree. The overdue/today color appears once the clock is set.
-  if (now === null) {
-    return <span>{format.dateTime(at, DATE_OPTIONS)}</span>;
-  }
-  const state = nextActivityState(at, now, timeZone);
+  const overdue = now !== null && nextActivityState(at, now, timeZone) === "overdue";
   return (
-    <span className={state === "overdue" ? "text-destructive" : ""}>
+    <span
+      className={cn(
+        "whitespace-nowrap tabular-nums",
+        overdue ? "text-destructive" : "text-muted-foreground",
+      )}
+    >
       {format.dateTime(at, DATE_OPTIONS)}
     </span>
   );
@@ -91,9 +88,12 @@ export function LeadCell({
   switch (column.key) {
     case "title":
       return (
-        <span className="font-medium text-foreground">
-          <bdi dir="auto">{row.title}</bdi>
-        </span>
+        <bdi
+          dir="auto"
+          className="block max-w-[clamp(12rem,28vw,26rem)] wrap-anywhere font-semibold text-foreground"
+        >
+          {row.title}
+        </bdi>
       );
     case "nextActivity":
       return <NextActivity at={row.nextActivityAt} now={now} />;
@@ -101,11 +101,13 @@ export function LeadCell({
       return <Labels chips={resolveLabels(row.labels)} />;
     case "sourceOrigin":
       return (
-        <span className="text-muted-foreground">{sourceOriginLabel(row.sourceOrigin, locale)}</span>
+        <span className="whitespace-nowrap text-muted-foreground">
+          {sourceOriginLabel(row.sourceOrigin, locale)}
+        </span>
       );
     case "value":
       return (
-        <span className="tabular-nums text-muted-foreground">
+        <span className="whitespace-nowrap tabular-nums text-muted-foreground">
           {row.value !== null
             ? `${format.currency(row.value, row.currency ?? currency)} ${row.currency ?? currency}`
             : "-"}
@@ -113,12 +115,12 @@ export function LeadCell({
       );
     case "createdAt":
       return (
-        <span className="text-muted-foreground">
+        <span className="whitespace-nowrap tabular-nums text-muted-foreground">
           {format.dateTime(row.createdAt, DATE_OPTIONS)}
         </span>
       );
     case "owner":
-      return <OwnerBadge name={row.ownerName} />;
+      return <OwnerBadge name={row.ownerName} className="text-muted-foreground" />;
     default:
       return null;
   }

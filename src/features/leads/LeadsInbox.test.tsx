@@ -146,10 +146,10 @@ describe("LeadsInbox", () => {
     expect(within(sortButton).getByText("▲")).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("opens the Add lead modal from the + Lead button", () => {
-    listQuery.mockReturnValue({ data: { rows: [], total: 0, refLabels: REF_LABELS }, refetch });
+  it("opens the Add lead modal from the header action", () => {
+    listQuery.mockReturnValue({ data: { rows: [LEAD], total: 1, refLabels: REF_LABELS }, refetch });
     render(<LeadsInbox />);
-    fireEvent.click(screen.getByRole("button", { name: "+ Lead" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add lead" }));
     expect(screen.getByTestId("add-lead-modal")).toBeInTheDocument();
   });
 

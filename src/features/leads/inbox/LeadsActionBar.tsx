@@ -1,12 +1,14 @@
 "use client";
-import { Archive, Ellipsis, Inbox } from "lucide-react";
+import { Ellipsis } from "lucide-react";
 import type React from "react";
 import { ColumnsMenu } from "@/components/data-table/ColumnsMenu";
+import { Button } from "@/components/ui/Button";
 import { useAppTranslations } from "@/features/i18n/LocaleProvider";
 import type { LeadNextActivityBucket } from "../schemas";
 import { AddLeadButton } from "./AddLeadButton";
 import type { LeadColumn } from "./columns";
 import { LeadFilters, type OwnerFilter } from "./LeadFilters";
+import styles from "./leadsActionBar.module.css";
 import { POP_ITEM, PopMenu } from "./PopMenu";
 
 type Filter = "inbox" | "archived";
@@ -38,112 +40,104 @@ export interface LeadsActionBarProps {
   filterBuilder?: React.ReactNode;
 }
 
-const TOGGLE = "px-2 py-1.5 text-muted-foreground hover:bg-accent";
-const TOGGLE_ON = "bg-accent text-foreground";
-
-function ToggleIcon({
+function ScopeButton({
   active,
   label,
   onClick,
-  children,
-  rounded,
 }: {
   active: boolean;
   label: string;
   onClick: () => void;
-  children: React.ReactNode;
-  rounded: string;
 }): React.ReactNode {
   return (
-    <button
-      type="button"
-      aria-label={label}
+    <Button
+      variant="ghost"
+      size="sm"
+      static
       aria-pressed={active}
       onClick={onClick}
-      className={`${TOGGLE} ${rounded} ${active ? TOGGLE_ON : ""}`}
+      className="px-3 text-muted-foreground hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs max-sm:h-11"
     >
-      {children}
-    </button>
+      {label}
+    </Button>
   );
 }
 
-// Full-width action bar (replaces the old left sub-rail). Inbox/Archive icon group, add-lead split
-// button, counter, filters, column cog, and a more-actions menu with CSV export.
 export function LeadsActionBar(props: LeadsActionBarProps): React.ReactNode {
   const tLeads = useAppTranslations("leads");
 
   const { filter, onFilter, count } = props;
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-3">
-      <div className="inline-flex overflow-hidden rounded-md border">
-        <ToggleIcon
-          active={filter === "inbox"}
-          label={tLeads("inbox")}
-          onClick={() => onFilter("inbox")}
-          rounded="rounded-s-md"
-        >
-          <Inbox aria-hidden="true" className="h-4 w-4" />
-        </ToggleIcon>
-        <ToggleIcon
-          active={filter === "archived"}
-          label={tLeads("archive")}
-          onClick={() => onFilter("archived")}
-          rounded="rounded-e-md border-s"
-        >
-          <Archive aria-hidden="true" className="h-4 w-4" />
-        </ToggleIcon>
-      </div>
-
-      <AddLeadButton
-        baseCurrency={props.baseCurrency}
-        canImport={props.canImport}
-        onCreated={props.onCreated}
-      />
-
-      {count !== null && (
-        <span className="text-sm tabular-nums text-muted-foreground">
-          {tLeads("leadCount", { count })}
-        </span>
-      )}
-
-      <div className="ms-auto flex items-center gap-2">
-        {props.filterBuilder}
-        <LeadFilters
-          labelKeys={props.labelKeys}
-          onLabelKeys={props.onLabelKeys}
-          nextActivity={props.nextActivity}
-          onNextActivity={props.onNextActivity}
-          owner={props.owner}
+    <header className="mb-3 shrink-0">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:mb-5">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold leading-tight tracking-tight text-foreground">
+            {tLeads("leads")}
+          </h1>
+          <div className="mt-1 min-h-5 text-sm tabular-nums text-muted-foreground">
+            {count !== null && tLeads("leadCount", { count })}
+          </div>
+        </div>
+        <AddLeadButton
+          baseCurrency={props.baseCurrency}
+          canImport={props.canImport}
+          onCreated={props.onCreated}
         />
-        <ColumnsMenu
-          catalog={props.catalog}
-          order={props.order}
-          visibleKeys={props.visibleKeys}
-          onToggle={props.onToggleColumn}
-          onReorder={props.onReorderColumn}
-        />
-        <PopMenu
-          triggerLabel={tLeads("moreActions")}
-          triggerClassName="rounded-md border p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-          align="right"
-          trigger={<Ellipsis aria-hidden="true" className="h-4 w-4" />}
-        >
-          {(close) => (
-            <button
-              type="button"
-              role="menuitem"
-              disabled={props.exportDisabled}
-              className={POP_ITEM}
-              onClick={() => {
-                close();
-                props.onExport();
-              }}
-            >
-              {tLeads("exportLeads")}
-            </button>
-          )}
-        </PopMenu>
       </div>
-    </div>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5">
+          <ScopeButton
+            active={filter === "inbox"}
+            label={tLeads("inbox")}
+            onClick={() => onFilter("inbox")}
+          />
+          <ScopeButton
+            active={filter === "archived"}
+            label={tLeads("archiveView")}
+            onClick={() => onFilter("archived")}
+          />
+        </div>
+        <div
+          className={`${styles.controls} flex min-w-0 flex-wrap items-center gap-1.5 max-sm:basis-full`}
+        >
+          {props.filterBuilder}
+          <LeadFilters
+            labelKeys={props.labelKeys}
+            onLabelKeys={props.onLabelKeys}
+            nextActivity={props.nextActivity}
+            onNextActivity={props.onNextActivity}
+            owner={props.owner}
+          />
+          <ColumnsMenu
+            catalog={props.catalog}
+            order={props.order}
+            visibleKeys={props.visibleKeys}
+            onToggle={props.onToggleColumn}
+            onReorder={props.onReorderColumn}
+          />
+          <PopMenu
+            triggerLabel={tLeads("moreActions")}
+            triggerClassName="rounded-md border p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+            align="right"
+            trigger={<Ellipsis aria-hidden="true" className="h-4 w-4" />}
+          >
+            {(close) => (
+              <button
+                type="button"
+                role="menuitem"
+                disabled={props.exportDisabled}
+                className={POP_ITEM}
+                onClick={() => {
+                  close();
+                  props.onExport();
+                }}
+              >
+                {tLeads("exportLeads")}
+              </button>
+            )}
+          </PopMenu>
+        </div>
+      </div>
+    </header>
   );
 }

@@ -249,10 +249,7 @@ export function LeadsInbox({
   }
 
   return (
-    <div className="flex h-full flex-col p-4">
-      <h1 className="mb-3 text-display font-[450] leading-tight tracking-tight">
-        {tLeads("leads")}
-      </h1>
+    <div className="flex h-full min-w-0 flex-col py-2 sm:px-4 sm:py-3">
       <LeadsActionBar
         filter={filter}
         onFilter={(next) => editView(() => setFilter(next))}
@@ -329,7 +326,13 @@ export function LeadsInbox({
         </div>
       )}
 
-      <div aria-busy={list.isLoading} className="min-h-0 flex-1 overflow-auto rounded-sg border">
+      <section
+        aria-label={tLeads("leads")}
+        aria-busy={list.isLoading}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: this region owns horizontal table scrolling
+        tabIndex={0}
+        className="min-h-0 min-w-0 flex-1 overflow-auto rounded-lg border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
         {/* Nothing exists and nothing is filtered: the header row, select-all and sort controls
             are machinery over zero rows, so the table goes and the empty state stands alone.
             A filtered-to-nothing list keeps its columns, since the columns are still the view. */}
@@ -354,7 +357,7 @@ export function LeadsInbox({
             />
           </CustomFieldRefLabelsProvider>
         )}
-      </div>
+      </section>
 
       {list.canLoadMore && <LeadsLoadMore onClick={list.loadMore} />}
 

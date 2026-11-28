@@ -1,0 +1,21 @@
+.controls > button {
+  min-block-size: 2.25rem;
+  min-inline-size: 2.25rem;
+}
+
+.controls > button:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.controls > [role="alert"] {
+  flex-basis: 100%;
+  order: 1;
+}
+
+@media (width < 40rem) {
+  .controls > button {
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+  }
+}
