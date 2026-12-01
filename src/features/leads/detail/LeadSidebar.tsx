@@ -20,6 +20,7 @@ import { readCsrfToken } from "@/utils/csrfCookie";
 import type { LeadDetail } from "../leadRepo";
 import { updateLeadAction } from "../leadServerActions";
 import { LeadLabelRow } from "./LeadLabelRow";
+import { LeadPersonAttach } from "./LeadPersonAttach";
 import { LeadSummaryEditPanel } from "./LeadSummaryEditPanel";
 
 const NONE: ReadonlySet<string> = new Set();
@@ -34,6 +35,7 @@ const NONE: ReadonlySet<string> = new Set();
 // built-in hides, threaded through so the lead drops the same rows the contact detail pages do.
 export function LeadSidebar({
   lead,
+  canAttachPerson = false,
   owners,
   person,
   org,
@@ -45,6 +47,7 @@ export function LeadSidebar({
   baseCurrency = "USD",
 }: {
   lead: LeadDetail;
+  canAttachPerson?: boolean;
   owners: { id: string; name: string; avatarUrl?: string | null }[];
   person: Person | null;
   org: Organization | null;
@@ -124,6 +127,20 @@ export function LeadSidebar({
           {lead.sourceChannelId ?? "-"}
         </FieldRow>
       </CollapsibleSection>
+
+      {canAttachPerson &&
+        person === null &&
+        org !== null &&
+        lead.orgId === org.id &&
+        lead.convertedDealId === null && (
+          <LeadPersonAttach
+            leadId={lead.id}
+            updatedAt={lead.updatedAt}
+            orgId={org.id}
+            orgName={org.name}
+            hideEmail={hiddenPersonFields.has("emails")}
+          />
+        )}
 
       {person !== null && (
         <PersonSection

@@ -40,6 +40,7 @@ export async function LeadDetailView({ leadId }: { leadId: string }): Promise<Re
       <CustomFieldRefLabelsProvider value={refLabels}>
         <LeadWorkspaceClient
           lead={loaded.lead}
+          canAttachPerson={loaded.actor.type === "admin"}
           person={relations.person}
           org={relations.org}
           hiddenPersonFields={hidden.person}

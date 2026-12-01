@@ -126,5 +126,15 @@
   "leadCreated": "Lead created",
   "titleRequired": "Title is required",
   "validNumber": "Enter a valid number",
-  "defaultLeadTitle": "{name} lead"
+  "defaultLeadTitle": "{name} lead",
+  "attachExistingPerson": "Link an existing person",
+  "attachPersonOrganization": "Choose a person at {name}.",
+  "selectExistingPerson": "Select a person",
+  "attachPersonLoadError": "Could not load people. Refresh and try again.",
+  "attachPersonNone": "No visible people are linked to this organization.",
+  "attachPersonConfirmation": "Link {person} at {organization} to this lead?",
+  "attachingPerson": "Linking…",
+  "attachPerson": "Link person",
+  "attachPersonError": "Could not link this person. Refresh and check the lead and organization before trying again.",
+  "attachPersonAmbiguous": "Some people have identical details. Review their contact records before linking."
 }

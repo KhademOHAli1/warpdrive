@@ -126,5 +126,15 @@
   "leadCreated": "زمان ایجاد سرنخ",
   "titleRequired": "عنوان را وارد کنید",
   "validNumber": "یک عدد معتبر وارد کنید",
-  "defaultLeadTitle": "سرنخ {name}"
+  "defaultLeadTitle": "سرنخ {name}",
+  "attachExistingPerson": "پیوند فرد موجود",
+  "attachPersonOrganization": "فردی از {name} را انتخاب کنید.",
+  "selectExistingPerson": "انتخاب فرد",
+  "attachPersonLoadError": "بارگیری افراد ممکن نشد. صفحه را تازه کنید و دوباره تلاش کنید.",
+  "attachPersonNone": "فرد قابل مشاهده‌ای به این سازمان مرتبط نیست.",
+  "attachPersonConfirmation": "آیا {person} از {organization} به این سرنخ پیوند داده شود؟",
+  "attachingPerson": "در حال پیوند…",
+  "attachPerson": "پیوند فرد",
+  "attachPersonError": "پیوند فرد ممکن نشد. صفحه را تازه کنید و سرنخ و سازمان را بررسی کنید.",
+  "attachPersonAmbiguous": "اطلاعات برخی افراد یکسان است. پیش از پیوند، مخاطبان را بررسی کنید."
 }

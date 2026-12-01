@@ -14,7 +14,7 @@ const entityCreate = catalog("src/features/entity-create/messages/entityCreate.e
 const mail = catalog("src/features/email/connections/messages/mailConnections.en.json");
 const browser = await chromium.launch({ headless: true });
 
-async function journey(name, locale, exercise, viewport, touch = false) {
+async function journey(name, locale, exercise, viewport, touch = false, sensitiveSetup = false) {
   const context = await browser.newContext({
     baseURL: origin,
     ignoreHTTPSErrors: true,
@@ -38,17 +38,33 @@ async function journey(name, locale, exercise, viewport, touch = false) {
     return socket.close({ code: 1008, reason: "No WebSockets in browser smoke" });
   });
   await context.addCookies([{ name: "warpdrive_locale", value: locale, url: origin }]);
-  await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
+  // Native MFA enrollment exposes a synthetic setup key. Never record trace
+  // snapshots or failure screenshots during that journey.
+  if (!sensitiveSetup)
+    await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
   const page = await context.newPage();
-  page.on("pageerror", (error) => errors.push(error.message));
+  let diagnosticsSafe = !sensitiveSetup;
+  let sensitiveErrorCount = 0;
+  const recordError = (message) => {
+    if (diagnosticsSafe) errors.push(message);
+    else sensitiveErrorCount += 1;
+  };
+  page.on("pageerror", (error) => recordError(error.message));
   page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
+    if (message.type() === "error") recordError(message.text());
   });
   try {
-    await exercise(page);
+    await exercise(page, () => {
+      diagnosticsSafe = true;
+    });
+    assert.equal(
+      sensitiveErrorCount,
+      0,
+      `${name}: browser error during synthetic MFA setup; details withheld`,
+    );
     assert.deepEqual(errors, [], `${name}: browser errors`);
     assert.deepEqual(unexpectedRequests, [], `${name}: unexpected external requests`);
-    await context.tracing.stop();
+    if (!sensitiveSetup) await context.tracing.stop();
     console.log(`${name}: passed`);
   } catch (error) {
     const evidence = new URL(`../test-results/browser-smoke/${name}/`, import.meta.url);
@@ -57,20 +73,25 @@ async function journey(name, locale, exercise, viewport, touch = false) {
       new URL("errors.json", evidence),
       JSON.stringify(
         {
-          error: String(error),
-          errors,
+          error: diagnosticsSafe ? String(error) : "Synthetic MFA setup failed; details withheld",
+          errors: diagnosticsSafe ? errors : [],
           unexpectedRequests,
         },
         null,
         2,
       ),
     );
-    await page
-      .screenshot({ path: fileURLToPath(new URL("failure.png", evidence)), fullPage: true })
-      .catch(() => {});
-    await context.tracing
-      .stop({ path: fileURLToPath(new URL("trace.zip", evidence)) })
-      .catch(() => {});
+    if (diagnosticsSafe) {
+      await page
+        .screenshot({ path: fileURLToPath(new URL("failure.png", evidence)), fullPage: true })
+        .catch(() => {});
+    }
+    if (!sensitiveSetup) {
+      await context.tracing
+        .stop({ path: fileURLToPath(new URL("trace.zip", evidence)) })
+        .catch(() => {});
+    }
+    if (!diagnosticsSafe) throw new Error(`${name}: synthetic MFA setup failed; details withheld`);
     throw error;
   } finally {
     await context.close();
@@ -197,6 +218,9 @@ try {
 
   const { runAgencyProjectsBrowserSmoke } = await import("./agency-projects-browser.mjs");
   await runAgencyProjectsBrowserSmoke({ journey, signIn, catalog });
+
+  const { runLeadPersonAttachBrowserSmoke } = await import("./lead-person-attach-browser.mjs");
+  await runLeadPersonAttachBrowserSmoke({ journey, signIn, catalog });
 
   await journey("deal-persistence", "en", async (page) => {
     await login(page);
