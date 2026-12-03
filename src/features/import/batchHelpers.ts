@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { AppError, ERROR_IDS } from "@/constants/errorIds";
 import { IMPORT_SOURCES, type ImportSource } from "@/constants/importSources";
-import type { Db } from "@/db/client";
 import { type ImportBatch, importBatches } from "@/db/schema";
+import type { DbOrTx } from "@/server/realtime/channelVersions";
 import { err, ok, type Result } from "@/types/result";
 import type { ImportActor } from "./commit";
 import { IMPORT_TARGETS } from "./importFields";
@@ -12,14 +12,24 @@ import type { ImportTarget } from "./wizardState";
 // (404-on-invisible). Admins bypass the ownership check. The single authority for
 // the IMPORT_BATCH_NOT_FOUND rule so every service entry point gates identically.
 export async function loadOwnedBatch(
-  db: Db,
+  db: DbOrTx,
   actor: ImportActor,
   batchId: string,
   signal: AbortSignal,
+  lock?: "update",
 ): Promise<Result<ImportBatch, AppError>> {
   signal.throwIfAborted();
-  const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, batchId));
-  if (batch === undefined || (batch.createdBy !== actor.id && actor.type !== "admin")) {
+  const query = db
+    .select()
+    .from(importBatches)
+    .where(
+      and(
+        eq(importBatches.id, batchId),
+        actor.type === "admin" ? undefined : eq(importBatches.createdBy, actor.id),
+      ),
+    );
+  const [batch] = await (lock ? query.for(lock) : query);
+  if (batch === undefined) {
     return err(new AppError(ERROR_IDS.IMPORT_BATCH_NOT_FOUND, "batch not found", { batchId }));
   }
   return ok(batch);

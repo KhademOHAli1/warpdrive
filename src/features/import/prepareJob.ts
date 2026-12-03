@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import { IMPORT_JOB_TIMEOUT_MS, PGBOSS_QUEUE_IMPORT_PREPARE } from "@/constants/jobNames";
 import type { Db } from "@/db/client";
@@ -24,74 +24,74 @@ export async function handlePrepareJob(
   signal: AbortSignal,
 ): Promise<void> {
   signal.throwIfAborted();
+  const batchId = job.data.batchId;
+  // A retry may resume parsing, but cannot take the batch back from a later phase.
   const [batch] = await db
-    .select()
-    .from(importBatches)
-    .where(eq(importBatches.id, job.data.batchId));
-  if (batch === undefined || batch.s3Key === null) return;
-  // Idempotency: parse only a batch that has not finished preparing. "uploaded" is the fresh
-  // case; "parsing" is a prior attempt that crashed part-way, which a pg-boss retry must be
-  // able to resume. A batch already at "mapping_ready" (or later) no-ops. The row insert below
-  // is onConflictDoNothing, so resuming a half-inserted "parsing" batch never double-inserts.
-  if (batch.status !== "uploaded" && batch.status !== "parsing") return;
-
-  await db.update(importBatches).set({ status: "parsing" }).where(eq(importBatches.id, batch.id));
+    .update(importBatches)
+    .set({ status: "parsing" })
+    .where(
+      and(
+        eq(importBatches.id, batchId),
+        inArray(importBatches.status, ["uploaded", "parsing"]),
+        isNotNull(importBatches.s3Key),
+      ),
+    )
+    .returning({ s3Key: importBatches.s3Key });
+  if (batch?.s3Key == null || batch.s3Key === "") return;
+  const parsing = and(eq(importBatches.id, batchId), eq(importBatches.status, "parsing"));
   try {
     const bytes = await deps.storage.getObjectBytes(batch.s3Key, signal);
     if (!bytes.ok) {
-      await db
-        .update(importBatches)
-        .set({ status: "failed" })
-        .where(eq(importBatches.id, batch.id));
+      await db.update(importBatches).set({ status: "failed" }).where(parsing);
       return;
     }
     signal.throwIfAborted();
 
     const { headers, rows } = parseCsv(bytes.value.toString("utf8"));
-    if (rows.length > 0) {
-      await db
-        .insert(importRows)
-        .values(
-          rows.map((raw, i) => ({
-            batchId: batch.id,
-            rowNumber: i + 1,
-            raw,
-            status: "pending" as const,
-          })),
-        )
-        // Idempotent on the UNIQUE(batch_id, row_number) index: a resumed "parsing" retry
-        // re-inserts the same rows without failing on a partial prior insert.
-        .onConflictDoNothing();
-    }
-    signal.throwIfAborted();
-
-    await db
-      .update(importBatches)
-      .set({
-        status: "mapping_ready",
-        headers,
-        previewRows: rows.slice(0, PREVIEW_ROW_COUNT),
-        totalRows: rows.length,
-        processedRows: rows.length,
-      })
-      .where(eq(importBatches.id, batch.id));
-
-    await publishImportProgress(
-      db,
-      {
-        batchId: batch.id,
-        phase: "prepare",
-        processed: rows.length,
-        total: rows.length,
-        status: "mapping_ready",
-      },
-      signal,
-    );
-  } catch (e) {
-    // A parse/insert throw (or abort) must land the batch in a terminal state so the wizard's
-    // prepare wait resolves; rethrow so pg-boss applies retry/backoff.
-    await db.update(importBatches).set({ status: "failed" }).where(eq(importBatches.id, batch.id));
-    throw e;
+    await db.transaction(async (tx) => {
+      const completed = await tx
+        .update(importBatches)
+        .set({
+          status: "mapping_ready",
+          headers,
+          previewRows: rows.slice(0, PREVIEW_ROW_COUNT),
+          totalRows: rows.length,
+          processedRows: rows.length,
+        })
+        .where(parsing)
+        .returning({ id: importBatches.id });
+      // A duplicate may have finished, validated and even committed during the S3 read.
+      // Only the winner inserts rows and publishes its ready event, in the same transaction.
+      if (completed.length === 0) return;
+      if (rows.length > 0) {
+        await tx
+          .insert(importRows)
+          .values(
+            rows.map((raw, i) => ({
+              batchId,
+              rowNumber: i + 1,
+              raw,
+              status: "pending" as const,
+            })),
+          )
+          .onConflictDoNothing();
+      }
+      signal.throwIfAborted();
+      await publishImportProgress(
+        tx,
+        {
+          batchId,
+          phase: "prepare",
+          processed: rows.length,
+          total: rows.length,
+          status: "mapping_ready",
+        },
+        signal,
+      );
+    });
+  } catch (error) {
+    await db.update(importBatches).set({ status: "failed" }).where(parsing);
+    throw error;
   }
 }
 

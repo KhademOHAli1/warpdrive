@@ -45,7 +45,7 @@ export function MappingReviewDialog({
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl" initialFocus="content">
         <div className="flex flex-col gap-1.5 pe-10 text-start">
           <DialogTitle>{J.reviewMapping}</DialogTitle>
-          <DialogDescription>{J.mappingReadOnlyHint}</DialogDescription>
+          <DialogDescription>{J.mappingReviewHint}</DialogDescription>
         </div>
         <div className="overflow-x-auto rounded-md border">
           <table className="w-full text-start text-sm">

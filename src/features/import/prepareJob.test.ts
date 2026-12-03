@@ -48,3 +48,63 @@ it("parses the CSV, inserts rows, stores headers, lands mapping_ready", async ()
     expect(rows[0]?.raw).toEqual({ Name: "A", Email: "a@x.co" });
   });
 });
+
+it.each(["success", "failure"] as const)(
+  "discards a delayed %s after another prepare advances the batch",
+  async (outcome) => {
+    await withTestDb(async (db) => {
+      const owner = await seedUser(db);
+      const [batch] = await db
+        .insert(importBatches)
+        .values({
+          targetEntity: "person",
+          filename: "c.csv",
+          createdBy: owner.id,
+          status: "uploaded",
+          s3Key: "confirmed/c.csv",
+        })
+        .returning();
+      const batchId = batch!.id;
+      const job = { data: { batchId } };
+      const signal = AbortSignal.timeout(5000);
+      let release!: () => void;
+      let entered!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const waiting = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const lateStorage = storageWith("");
+      lateStorage.getObjectBytes = async () => {
+        entered();
+        await held;
+        if (outcome === "failure") throw new Error("storage interrupted");
+        return ok(Buffer.from("Different\nLate\nExtra"));
+      };
+      const delayed = handlePrepareJob(db, { storage: lateStorage }, job, signal);
+      try {
+        await waiting;
+        await handlePrepareJob(db, { storage: storageWith("Name\nWinner") }, job, signal);
+        // A later validated/committed generation may advance while the other S3 read is outstanding.
+        await db
+          .update(importBatches)
+          .set({ status: "completed", mappingGeneration: 2 })
+          .where(eq(importBatches.id, batchId));
+      } finally {
+        release();
+        if (outcome === "failure") await expect(delayed).rejects.toThrow("storage interrupted");
+        else await delayed;
+      }
+      const [after] = await db.select().from(importBatches).where(eq(importBatches.id, batchId));
+      expect(after).toMatchObject({
+        status: "completed",
+        mappingGeneration: 2,
+        headers: ["Name"],
+        totalRows: 1,
+      });
+      const rows = await db.select().from(importRows).where(eq(importRows.batchId, batchId));
+      expect(rows.map((row) => row.raw)).toEqual([{ Name: "Winner" }]);
+    });
+  },
+);

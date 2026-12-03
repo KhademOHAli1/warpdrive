@@ -57,6 +57,9 @@ export async function unwrap<T>(result: Promise<Result<T, AppError>>): Promise<T
   if (FORBIDDEN_IDS.has(id)) {
     throw new TRPCError({ code: "FORBIDDEN", message: id });
   }
+  if (id === ERROR_IDS.IMPORT_BAD_STATE) {
+    throw new TRPCError({ code: "CONFLICT", message: id });
+  }
   if (BAD_REQUEST_IDS.has(id)) {
     throw new TRPCError({ code: "BAD_REQUEST", message: id });
   }

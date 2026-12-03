@@ -53,7 +53,12 @@ it("advances only through the enforced order (upload -> map -> preview)", () => 
   expect(s.step).toBe("map");
   expect(s.batchId).toBe("b1");
   s = wizardReducer(s, { type: "goto", step: "validating" });
-  s = wizardReducer(s, { type: "validated", validation: { valid: 1, invalid: 0 } });
+  s = wizardReducer(s, {
+    type: "validated",
+    batchId: "b1",
+    mappingGeneration: 0,
+    validation: { valid: 1, invalid: 0 },
+  });
   expect(s.step).toBe("preview");
   expect(s.validation).toEqual({ valid: 1, invalid: 0 });
 });
@@ -186,6 +191,41 @@ it.each<WizardAction>([
 it("ignores late validation outside the validating phase", () => {
   const mapping = { ...previewState(), step: "map" as const, validation: null };
   expect(
-    wizardReducer(mapping, { type: "validated", validation: { valid: 1, invalid: 0 } }),
+    wizardReducer(mapping, {
+      type: "validated",
+      batchId: "b1",
+      mappingGeneration: 0,
+      validation: { valid: 1, invalid: 0 },
+    }),
   ).toEqual(mapping);
+});
+
+it("ignores validation and mapping acknowledgements from another batch or generation", () => {
+  const mapping = {
+    ...previewState(),
+    step: "map" as const,
+    mappingGeneration: 1,
+    validation: null,
+  };
+  expect(
+    wizardReducer(mapping, { type: "mappingSaved", batchId: "other", mappingGeneration: 2 }),
+  ).toBe(mapping);
+  expect(
+    wizardReducer(mapping, { type: "mappingSaved", batchId: "b1", mappingGeneration: 1 }),
+  ).toBe(mapping);
+  const waiting = wizardReducer(mapping, {
+    type: "mappingSaved",
+    batchId: "b1",
+    mappingGeneration: 2,
+  });
+  expect(waiting.step).toBe("validating");
+  const response = {
+    type: "validated" as const,
+    batchId: "b1",
+    mappingGeneration: 2,
+    validation: { valid: 2, invalid: 0 },
+  };
+  expect(wizardReducer(waiting, { ...response, mappingGeneration: 1 })).toBe(waiting);
+  expect(wizardReducer(waiting, { ...response, batchId: "other" })).toBe(waiting);
+  expect(wizardReducer(waiting, response).validation).toEqual({ valid: 2, invalid: 0 });
 });

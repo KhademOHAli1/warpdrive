@@ -22,6 +22,7 @@ const BATCH = {
   importedRows: 3,
   errorRows: 0,
   warnedRows: 0,
+  result: { imported: 2, skipped: 1, invalid: 0, total: 3 },
   undoneAt: null,
 };
 BATCH_STATE.current = BATCH;

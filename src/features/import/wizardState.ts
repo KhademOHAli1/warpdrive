@@ -9,6 +9,7 @@ import type { PhoneCountry } from "@/utils/phoneNormalization";
 import { IMPORT_DATE_FIELDS } from "./importDateConventions";
 import type { MappableEntity } from "./importFields";
 import { primaryEntityOf, requiredFieldsFor, targetsFor } from "./importFields";
+import { type RecoveryBatch, recoverWizard } from "./recoverWizard";
 import type { ColumnMapping } from "./schemas";
 import { reseed, type SuggestContext, seedColumns } from "./wizardSeed";
 
@@ -37,6 +38,7 @@ export interface WizardState {
   headers: string[];
   rows: Record<string, string>[];
   batchId: string | null;
+  mappingGeneration: number;
   totalRows: number;
   dedupMode: "skip" | "update";
   columns: Record<string, ColumnChoice>;
@@ -55,6 +57,7 @@ export function initialWizardState(): WizardState {
     headers: [],
     rows: [],
     batchId: null,
+    mappingGeneration: 0,
     totalRows: 0,
     dedupMode: "skip",
     columns: {},
@@ -64,6 +67,7 @@ export function initialWizardState(): WizardState {
 }
 
 export type WizardAction =
+  | { type: "recover"; batch: RecoveryBatch; keepDraft: boolean }
   | { type: "setTarget"; target: ImportTarget; suggest?: SuggestContext }
   | { type: "setSource"; source: ImportSource; suggest?: SuggestContext }
   | { type: "setCreateMissingStages"; createMissingStages: boolean }
@@ -89,9 +93,30 @@ export type WizardAction =
       previewRows: Record<string, string>[];
       suggest?: SuggestContext;
     }
-  | { type: "validated"; validation: { valid: number; invalid: number } }
+  | { type: "mappingSaved"; batchId: string; mappingGeneration: number }
+  | {
+      type: "validated";
+      batchId: string;
+      mappingGeneration: number;
+      validation: { valid: number; invalid: number };
+    }
   | { type: "goto"; step: WizardStep }
   | { type: "reset" };
+
+function goToStep(state: WizardState, step: WizardState["step"]): WizardState {
+  if (state.step === "commit") return state;
+  if (step === "preview" && state.validation === null) return state;
+  if (
+    step === "commit" &&
+    (state.step !== "preview" || state.validation === null || state.validation.valid === 0)
+  )
+    return state;
+  return {
+    ...state,
+    step,
+    validation: step === "map" || step === "validating" ? null : state.validation,
+  };
+}
 
 export function wizardReducer(state: WizardState, action: WizardAction): WizardState {
   switch (action.type) {
@@ -128,6 +153,7 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
         rows: action.rows,
         columns: seedColumns(action.headers, state.target, state.source, action.suggest),
         batchId: null,
+        mappingGeneration: 0,
         validation: null,
       };
     case "setColumn":
@@ -141,12 +167,19 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
     case "setRowNote":
       return { ...state, validation: null, rowNoteFromUnmapped: action.rowNoteFromUnmapped };
     case "batchCreated":
-      return { ...state, validation: null, batchId: action.batchId, step: "map" };
+      return {
+        ...state,
+        validation: null,
+        batchId: action.batchId,
+        mappingGeneration: 0,
+        step: "map",
+      };
     case "uploaded":
       return {
         ...state,
         validation: null,
         batchId: action.batchId,
+        mappingGeneration: 0,
         source: action.source,
         target: action.target,
         step: "preparing",
@@ -161,22 +194,31 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
         columns: seedColumns(action.headers, state.target, state.source, action.suggest),
         step: "map",
       };
-    case "validated":
-      if (state.step !== "validating") return state;
-      return { ...state, validation: action.validation, step: "preview" };
-    case "goto":
-      if (state.step === "commit") return state;
-      if (action.step === "preview" && state.validation === null) return state;
+    case "mappingSaved":
       if (
-        action.step === "commit" &&
-        (state.step !== "preview" || state.validation === null || state.validation.valid === 0)
+        state.step !== "map" ||
+        state.batchId !== action.batchId ||
+        action.mappingGeneration !== state.mappingGeneration + 1
       )
         return state;
       return {
         ...state,
-        step: action.step,
-        validation: action.step === "map" || action.step === "validating" ? null : state.validation,
+        mappingGeneration: action.mappingGeneration,
+        validation: null,
+        step: "validating",
       };
+    case "validated":
+      if (
+        state.step !== "validating" ||
+        state.batchId !== action.batchId ||
+        action.mappingGeneration !== state.mappingGeneration
+      )
+        return state;
+      return { ...state, validation: action.validation, step: "preview" };
+    case "goto":
+      return goToStep(state, action.step);
+    case "recover":
+      return recoverWizard(state, action.batch, action.keepDraft);
     case "reset":
       return initialWizardState();
     default:

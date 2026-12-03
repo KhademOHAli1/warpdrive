@@ -17,6 +17,11 @@ const importProcedure = protectedProcedure.use(({ ctx, next }) => {
   return next();
 });
 
+const batchReadInput = z.object({
+  batchId: z.string().uuid(),
+  expectedGeneration: z.int().nonnegative().optional(),
+});
+
 export const importRouter = router({
   listBatches: importProcedure.query(({ ctx }) =>
     unwrap(listBatches(ctx.db, toImportActor(ctx.actor), AbortSignal.timeout(10_000))),
@@ -36,18 +41,30 @@ export const importRouter = router({
     ),
 
   getBatch: importProcedure
-    .input(z.object({ batchId: z.string().uuid() }))
+    .input(batchReadInput)
     .query(({ ctx, input }) =>
       unwrap(
-        getBatch(ctx.db, toImportActor(ctx.actor), input.batchId, AbortSignal.timeout(10_000)),
+        getBatch(
+          ctx.db,
+          toImportActor(ctx.actor),
+          input.batchId,
+          AbortSignal.timeout(10_000),
+          input.expectedGeneration,
+        ),
       ),
     ),
 
   listRows: importProcedure
-    .input(z.object({ batchId: z.string().uuid() }))
+    .input(batchReadInput)
     .query(({ ctx, input }) =>
       unwrap(
-        listRows(ctx.db, toImportActor(ctx.actor), input.batchId, AbortSignal.timeout(10_000)),
+        listRows(
+          ctx.db,
+          toImportActor(ctx.actor),
+          input.batchId,
+          AbortSignal.timeout(10_000),
+          input.expectedGeneration,
+        ),
       ),
     ),
 });

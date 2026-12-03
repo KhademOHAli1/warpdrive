@@ -1,4 +1,5 @@
 "use client";
+import { useEffect } from "react";
 import { Button } from "@/components/ui/Button";
 import { useLocalePreferences } from "@/features/i18n/LocaleProvider";
 import { useSettingsMessages } from "@/features/identity/useSettingsMessages";
@@ -8,21 +9,28 @@ import { trpc } from "@/lib/trpc-client";
 import { useFormatters } from "@/lib/useFormatters";
 import type { CustomFieldDef } from "@/types/customFields";
 import { ImportQueryFeedback } from "./ImportQueryFeedback";
+import { ImportRowValues, type PreviewMapping } from "./ImportRowValues";
 
 export interface PreviewStepProps {
   batchId: string;
+  expectedGeneration: number;
+  mapping: PreviewMapping;
   validation: { valid: number; invalid: number };
   busy: boolean;
   onCommit: () => void;
+  onConflict?: () => void;
   target?: ImportTarget;
   defs?: readonly CustomFieldDef[];
 }
 
 export function PreviewStep({
   batchId,
+  expectedGeneration,
+  mapping,
   validation,
   busy,
   onCommit,
+  onConflict,
   target,
   defs,
 }: PreviewStepProps): React.ReactNode {
@@ -31,8 +39,14 @@ export function PreviewStep({
   const preferences = useLocalePreferences();
   const format = useFormatters();
 
-  const query = trpc.import.listRows.useQuery({ batchId });
-  const invalid = query.data?.filter((r) => r.status === "invalid") ?? [];
+  const query = trpc.import.listRows.useQuery({ batchId, expectedGeneration });
+  const errorCode = query.error?.data?.code;
+  useEffect(() => {
+    if (query.isError && errorCode === "CONFLICT") onConflict?.();
+  }, [onConflict, query.isError, errorCode]);
+  const rows =
+    query.isError || query.isFetching || query.isPlaceholderData ? undefined : query.data;
+  const invalid = rows?.filter((r) => r.status === "invalid") ?? [];
 
   return (
     <section className="space-y-5">
@@ -47,7 +61,7 @@ export function PreviewStep({
         )}
       </div>
 
-      {(query.data === undefined || query.isError) && (
+      {rows === undefined && (
         <ImportQueryFeedback
           loadingLabel={L._extra.importJourney.loadingRows}
           failed={query.isError}
@@ -55,6 +69,8 @@ export function PreviewStep({
           onRetry={() => void query.refetch()}
         />
       )}
+
+      {rows !== undefined && <ImportRowValues rows={rows} mapping={mapping} defs={defs} />}
 
       {invalid.length > 0 && (
         <div className="space-y-1.5">
@@ -76,7 +92,7 @@ export function PreviewStep({
 
       <Button
         type="button"
-        disabled={validation.valid === 0 || busy || query.data === undefined || query.isError}
+        disabled={validation.valid === 0 || busy || rows === undefined}
         onClick={onCommit}
         size="sm"
       >

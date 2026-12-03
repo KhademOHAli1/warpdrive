@@ -116,7 +116,9 @@ export function ImportHistory(): React.ReactNode {
                     </td>
                     <td className={SETTINGS_TABLE_CELL}>{L._labels.importStatus[b.status]}</td>
                     <td className={`${SETTINGS_TABLE_CELL} tabular-nums`}>
-                      {IMP.resultCounts(b.importedRows, b.errorRows)}
+                      {b.result === undefined
+                        ? L._extra.importJourney.splitUnavailable
+                        : IMP.result(b.result.imported, b.result.skipped, b.result.invalid)}
                     </td>
                     <td className={`${SETTINGS_TABLE_CELL} text-right`}>
                       <RowActions batch={b} onUndo={(id) => void onUndo(id)} />

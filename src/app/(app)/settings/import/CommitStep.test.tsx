@@ -94,3 +94,28 @@ it("lists the warnings of imported rows after the commit", () => {
   expect(screen.getByText("#4")).toBeInTheDocument();
   expect(screen.queryByText("#5")).not.toBeInTheDocument();
 });
+
+it("hides stale cached counts and warnings when result reads fail", () => {
+  getBatch.mockReturnValue({ data: { status: "partial" } });
+  getResult.mockReturnValue({
+    data: { imported: 0, skipped: 0, invalid: 0, total: 0 },
+    isError: true,
+  });
+  listRows.mockReturnValue({
+    data: [{ id: "old", rowNumber: 1, warnings: [{ field: "owner", message: "cached warning" }] }],
+    isError: true,
+  });
+  render(<CommitStep batchId="b1" onReset={vi.fn()} />);
+  expect(screen.getAllByRole("alert")).toHaveLength(2);
+  expect(screen.queryByText("0 imported, 0 skipped, 0 failed")).not.toBeInTheDocument();
+  expect(screen.queryByText(/cached warning/)).not.toBeInTheDocument();
+});
+
+it("shows a restored batch that has already been undone without replaying commit counts", () => {
+  getBatch.mockReturnValue({ data: { status: "undone" } });
+  getResult.mockReturnValue({ data: { imported: 9, skipped: 0, invalid: 0, total: 9 } });
+  render(<CommitStep batchId="b1" onReset={vi.fn()} />);
+  expect(screen.getByText("Undone")).toBeInTheDocument();
+  expect(screen.queryByText(/9 imported/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Import another file" })).toBeInTheDocument();
+});

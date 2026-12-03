@@ -3,20 +3,29 @@ import { IMPORT_JOB_TIMEOUT_MS, PGBOSS_QUEUE_IMPORT_VALIDATE } from "@/constants
 import type { Db } from "@/db/client";
 import { db as prodDb } from "@/db/client";
 import { validateBatch } from "./batch";
-import { enqueueBatchJob, registerBatchWorker, runBatchAsActor } from "./jobRunner";
+import type { Tx } from "./commitHelpers";
+import {
+  type BatchJobData,
+  enqueueBatchJob,
+  registerBatchWorker,
+  runBatchAsActor,
+} from "./jobRunner";
 
-// Validate the batch as its creator. validateBatch emits per-row progress and lands "ready";
-// runBatchAsActor marks the batch "failed" on a throw so the wizard's wait resolves.
 export async function handleValidateJob(
   db: Db,
-  job: { data: { batchId: string } },
+  job: { id?: string; data: BatchJobData },
   signal: AbortSignal,
 ): Promise<void> {
-  await runBatchAsActor(db, job.data.batchId, validateBatch, signal);
+  await runBatchAsActor(db, job, "validate", validateBatch, signal);
 }
 
-export async function enqueueValidateJob(batchId: string, signal: AbortSignal): Promise<void> {
-  await enqueueBatchJob(PGBOSS_QUEUE_IMPORT_VALIDATE, batchId, signal);
+export async function enqueueValidateJob(
+  batchId: string,
+  signal: AbortSignal,
+  mappingGeneration: number,
+  tx?: Tx,
+): Promise<void> {
+  await enqueueBatchJob(PGBOSS_QUEUE_IMPORT_VALIDATE, batchId, signal, mappingGeneration, tx);
 }
 
 export async function registerImportValidateWorker(boss: PgBoss): Promise<void> {

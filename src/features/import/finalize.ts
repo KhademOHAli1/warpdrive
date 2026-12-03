@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { type ImportBatch, importBatches, importRows } from "@/db/schema";
 
@@ -24,7 +24,12 @@ export async function tallyRows(
 
 // Recompute committed counts and set the batch terminal status from row outcomes:
 // completed (all good), partial (some imported, some not), failed (nothing imported).
-export async function finalizeBatch(db: Db, batchId: string): Promise<void> {
+export async function finalizeBatch(
+  db: Db,
+  batchId: string,
+  jobId?: string,
+  emptyStatus: "completed" | "failed" = "completed",
+): Promise<void> {
   const rows = await db
     .select({ status: importRows.status })
     .from(importRows)
@@ -42,9 +47,17 @@ export async function finalizeBatch(db: Db, batchId: string): Promise<void> {
   if (importedRows > 0 && cleanCommit) status = "completed";
   else if (importedRows > 0) status = "partial";
   else if (rows.length > 0) status = "failed";
-  else status = "completed";
+  else status = emptyStatus;
   await db
     .update(importBatches)
     .set({ status, importedRows, errorRows })
-    .where(eq(importBatches.id, batchId));
+    .where(
+      and(
+        eq(importBatches.id, batchId),
+        eq(importBatches.status, "importing"),
+        jobId === undefined
+          ? isNull(importBatches.commitJobId)
+          : eq(importBatches.commitJobId, jobId),
+      ),
+    );
 }

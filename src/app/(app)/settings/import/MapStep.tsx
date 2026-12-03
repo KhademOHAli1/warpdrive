@@ -52,7 +52,7 @@ export function MapStep({
   // create, so the control would do nothing there.
   const showDedup = state.target === "person" || state.target === "organization";
   // Notes attach to deal/person/organization/lead, never to activities.
-  const canRowNote = state.target !== "activity";
+  const canRowNote = state.target !== "activity" && state.target !== "note";
 
   return (
     <section className="space-y-5">
