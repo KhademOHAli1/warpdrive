@@ -14,6 +14,7 @@ import { useLocalePreferences } from "@/features/i18n/LocaleProvider";
 import { directionForLocale } from "@/features/i18n/registry";
 import { BLOCK_CLASS } from "@/features/observability/replayMasking";
 import { agencyProjectsTranslator } from "./agencyProjectsMessages";
+import { ProjectAnchorPicker } from "./ProjectAnchorPicker";
 import type { ProjectCreationFormProps } from "./projectCreationUiTypes";
 import { useProjectCreationSubmission } from "./useProjectCreationSubmission";
 
@@ -68,6 +69,8 @@ function ProjectCreationFields(props: ProjectCreationFormProps) {
     unavailable: t("serviceUnavailable"),
     created: null,
   }[state.kind];
+  const { lookupAnchors } = props;
+  const { orgId } = draft.input;
   const pending = state.kind === "submitting";
   const created = state.kind === "created";
   return (
@@ -129,6 +132,32 @@ function ProjectCreationFields(props: ProjectCreationFormProps) {
           </SelectContent>
         </Select>
       </div>
+      {lookupAnchors &&
+        orgId !== null &&
+        selectedOwner &&
+        (["person", "deal"] as const).map((kind) => {
+          const selectedId = kind === "person" ? draft.input.personId : draft.input.dealId;
+          const otherId = kind === "person" ? draft.input.dealId : draft.input.personId;
+          const choice = draft.anchors?.[kind];
+          return (
+            <ProjectAnchorPicker
+              key={`${kind}:${draft.input.orgId}:${selectedOwner.id}:${otherId ?? ""}:${locked}`}
+              context={{
+                kind,
+                orgId,
+                ownerUserId: selectedOwner.id,
+                personId: draft.input.personId,
+                dealId: draft.input.dealId,
+              }}
+              choice={choice?.id === selectedId ? choice : null}
+              hasSelection={selectedId !== null}
+              onUnavailable={submission.hideAnchorLabels}
+              lookup={lookupAnchors}
+              disabled={locked}
+              onSelect={(next) => submission.selectAnchor(kind, next)}
+            />
+          );
+        })}
       {error !== null && (
         <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
           {error}

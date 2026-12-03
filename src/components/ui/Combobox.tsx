@@ -36,6 +36,7 @@ interface ComboboxProps {
   // Overrides on the trigger, mirroring Select's triggerClassName. The trigger defaults to w-full,
   // which a caller in a flex row has to be able to override.
   triggerClassName?: string;
+  contentClassName?: string;
   disabled?: boolean;
   search?: { value: string; onChange: (query: string) => void };
 }
@@ -55,6 +56,7 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(function Co
     placeholder,
     footer,
     triggerClassName,
+    contentClassName,
     disabled = false,
     search,
     ...triggerProps
@@ -80,7 +82,7 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(function Co
       >
         <ComboboxTriggerLabel option={selected} placeholder={placeholder ?? t("select")} />
       </PopoverTrigger>
-      <PopoverContent className="p-0">
+      <PopoverContent className={cn("p-0", contentClassName)}>
         <Command label={t("search")} filter={matchLabel} shouldFilter={search === undefined}>
           <CommandInput
             placeholder={t("search")}

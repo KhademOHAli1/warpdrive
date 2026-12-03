@@ -16,7 +16,7 @@ const raptorAuthoringIds = [
   "sourceReview:src/features/workflows/v2/ui/WorkflowStudio.tsx#5c0f276e32a5e6a46fd891125de3860063ba200f0da194875d999bfb6c0ca753",
   "sourceReview:src/features/workflows/v2/ui/useWorkflowStudio.ts#24803474fcd84abc6da13228d3bf4e1076b021eb2378fa2ca97632c552a57364",
   "sourceReview:src/frontend/config.ts#c63841a139cf425b828c99f7ede9fa8e43d9e6103de2ead7b5109f6345eb2420",
-  "sourceReview:src/server/actions/registry.ts#4fffa4fe2854b99e24397d15518412f6aed19cf2206f234c9a7c3ef78614267e",
+  "sourceReview:src/server/actions/registry.ts#7f937e6e9f0e878aadd962622ce991c7297d876eb53dabc8726cfd25e096fcd1",
 ];
 
 export const raptorAuthoringInventoryEntry = classifyInventory(raptorAuthoringIds, {

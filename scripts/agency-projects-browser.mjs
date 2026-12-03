@@ -5,6 +5,12 @@ export const agencyBrowserClient = {
   name: "CI Agency Client / استودیو Ä",
 };
 
+const contact = { id: "00000000-0000-4000-8000-0000000005a6", name: "CI Agency Contact / سارا" };
+const terminalDeals = {
+  en: { status: "won", title: "CI Agency Won Contract" },
+  de: { status: "lost", title: "CI Agency Lost Contract" },
+};
+
 // Called only after the existing disposable browser environment has been admitted.
 export async function seedAgencyBrowserFixture(client, password, flagKeys) {
   const permissionId = "00000000-0000-4000-8000-0000000005a5";
@@ -54,9 +60,45 @@ export async function seedAgencyBrowserFixture(client, password, flagKeys) {
     "INSERT INTO organizations(id,name,owner_id,visibility_level) VALUES($1,$2,$3,'all')",
     [agencyBrowserClient.id, agencyBrowserClient.name, "00000000-0000-4000-8000-0000000005a2"],
   );
+  await seedAcquisitionRecords(client);
   await client.query(
     "INSERT INTO agency_project_settings(id,enabled) VALUES(true,true) ON CONFLICT(id) DO UPDATE SET enabled=true",
   );
+}
+
+async function seedAcquisitionRecords(client) {
+  const ownerId = "00000000-0000-4000-8000-0000000005a2";
+  const pipelineId = "00000000-0000-4000-8000-0000000005a7";
+  const stageId = "00000000-0000-4000-8000-0000000005a8";
+  await client.query(
+    "INSERT INTO persons(id,name,org_id,owner_id,visibility_level) VALUES($1,$2,$3,$4,'all')",
+    [contact.id, contact.name, agencyBrowserClient.id, ownerId],
+  );
+  await client.query(
+    `INSERT INTO pipelines(id,name,"order") VALUES($1,'CI Agency acquisition',999)`,
+    [pipelineId],
+  );
+  await client.query(
+    `INSERT INTO stages(id,pipeline_id,name,"order") VALUES($1,$2,'Acquisition',0)`,
+    [stageId, pipelineId],
+  );
+  for (const { status, title } of Object.values(terminalDeals)) {
+    await client.query(
+      `INSERT INTO deals(title,status,owner_id,pipeline_id,stage_id,person_id,org_id,visibility_level,won_time,lost_time)
+       VALUES($1,$2,$3,$4,$5,$6,$7,'all',$8,$9)`,
+      [
+        title,
+        status,
+        ownerId,
+        pipelineId,
+        stageId,
+        contact.id,
+        agencyBrowserClient.id,
+        status === "won" ? "2025-05-17T10:11:12Z" : null,
+        status === "lost" ? "2025-05-17T10:11:12Z" : null,
+      ],
+    );
+  }
 }
 
 export async function runAgencyProjectsBrowserSmoke({ journey, signIn, catalog }) {
@@ -68,6 +110,13 @@ export async function runAgencyProjectsBrowserSmoke({ journey, signIn, catalog }
       await page.getByRole("heading", { name: copy.screen.title, exact: true }).first().waitFor();
       await page.getByRole("button", { name: copy.screen.client, exact: true }).click();
       await page.getByRole("option", { name: agencyBrowserClient.name, exact: true }).click();
+      const acquisition = terminalDeals[locale];
+      if (acquisition) {
+        await page.getByRole("button", { name: copy.anchors.person, exact: true }).click();
+        await page.getByRole("option", { name: contact.name, exact: true }).click();
+        await page.getByRole("button", { name: copy.anchors.deal, exact: true }).click();
+        await page.getByRole("option", { name: acquisition.title, exact: true }).click();
+      }
       const title = `CI Agency ${locale} / پروژه Ä`;
       await page.getByRole("textbox", { name: copy.projectName, exact: true }).fill(title);
       await page.getByRole("button", { name: copy.createProject, exact: true }).click();
@@ -81,6 +130,10 @@ export async function runAgencyProjectsBrowserSmoke({ journey, signIn, catalog }
       await page.reload();
       await page.getByRole("button", { name: title, exact: true }).click();
       await page.getByRole("definition").filter({ hasText: copy.stateActive }).waitFor();
+      const context = acquisition
+        ? [acquisition.title, contact.name, agencyBrowserClient.name].join(" / ")
+        : agencyBrowserClient.name;
+      await page.getByRole("definition").filter({ hasText: context }).waitFor();
       assert.equal(
         await page.getByRole("button", { name: copy.startWork, exact: true }).count(),
         0,

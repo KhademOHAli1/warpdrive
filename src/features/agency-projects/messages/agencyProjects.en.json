@@ -1,5 +1,20 @@
 {
   "createProject": "Create project",
+  "anchors": {
+    "person": "Contact (optional)",
+    "deal": "Deal (optional)",
+    "searchPeople": "Search contacts",
+    "searchDeals": "Search deals",
+    "selectedPerson": "Contact selected",
+    "selectedDeal": "Deal selected",
+    "clearPerson": "Clear contact",
+    "clearDeal": "Clear deal",
+    "clear": "Clear",
+    "loading": "Searching…",
+    "empty": "No matches.",
+    "failed": "Couldn’t load matching records.",
+    "retry": "Retry"
+  },
   "projectName": "Project name",
   "internalOwner": "Internal owner",
   "unavailableContext": "A project cannot be created here.",

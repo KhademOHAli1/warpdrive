@@ -117,6 +117,8 @@ export const commandHandlers = {
   "features/agency-projects/actions.startAgencyProjectAction": actions8.startAgencyProjectAction,
   "features/agency-projects/actions.listAgencyProjectsAction": actions8.listAgencyProjectsAction,
   "features/agency-projects/actions.readAgencyProjectAction": actions8.readAgencyProjectAction,
+  "features/agency-projects/actions.agencyProjectAnchorOptionsAction":
+    actions8.agencyProjectAnchorOptionsAction,
   "features/agency-projects/actions.agencyProjectOptionsAction":
     actions8.agencyProjectOptionsAction,
   "features/agency-projects/actions.enableAgencyProjectsAction":

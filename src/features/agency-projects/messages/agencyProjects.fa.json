@@ -1,5 +1,20 @@
 {
   "createProject": "ایجاد پروژه",
+  "anchors": {
+    "person": "مخاطب (اختیاری)",
+    "deal": "معامله (اختیاری)",
+    "searchPeople": "جستجوی مخاطبان",
+    "searchDeals": "جستجوی معاملات",
+    "selectedPerson": "مخاطب انتخاب شده است",
+    "selectedDeal": "معامله انتخاب شده است",
+    "clearPerson": "حذف انتخاب مخاطب",
+    "clearDeal": "حذف انتخاب معامله",
+    "clear": "پاک کردن",
+    "loading": "در حال جستجو…",
+    "empty": "موردی پیدا نشد.",
+    "failed": "بارگیری نتایج جستجو ممکن نشد.",
+    "retry": "تلاش دوباره"
+  },
   "projectName": "نام پروژه",
   "internalOwner": "مسئول داخلی",
   "unavailableContext": "ایجاد پروژه در این بخش امکان‌پذیر نیست.",
