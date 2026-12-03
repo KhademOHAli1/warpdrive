@@ -35,10 +35,20 @@ const journalSchema = z.object({
 });
 type Journal = z.infer<typeof journalSchema>;
 
-function copyHistory(folder: string, journal: Journal, entries: Journal["entries"]) {
+function readCalendarJournal(): Journal {
+  return journalSchema.parse(JSON.parse(readFileSync(join(archive, "_journal.json"), "utf8")));
+}
+
+export function copyOriginalCalendarHistory(folder: string) {
+  copyHistory(folder, readCalendarJournal());
+}
+
+function copyHistory(folder: string, journal: Journal, entries?: Journal["entries"]) {
   mkdirSync(join(folder, "meta"), { recursive: true });
-  writeFileSync(join(folder, "meta/_journal.json"), JSON.stringify({ ...journal, entries }));
-  for (const entry of entries)
+  const destination = join(folder, "meta/_journal.json");
+  if (entries === undefined) copyFileSync(join(archive, "_journal.json"), destination);
+  else writeFileSync(destination, JSON.stringify({ ...journal, entries }));
+  for (const entry of entries ?? journal.entries)
     copyFileSync(
       join(existsSync(join(archive, `${entry.tag}.sql`)) ? archive : source, `${entry.tag}.sql`),
       join(folder, `${entry.tag}.sql`),
@@ -49,9 +59,7 @@ export async function legacyCalendarSchema(ctx: TestDb, signal: AbortSignal) {
   // A migrated template is rebuilt only inside makeTestDb's unique disposable clone.
   if (!/^\/t_[a-f0-9]{32}$/.test(new URL(ctx.url).pathname))
     throw new AppError(ERROR_IDS.DB_INVARIANT, "migration fixture requires an owned test database");
-  const journal = journalSchema.parse(
-    JSON.parse(readFileSync(join(archive, "_journal.json"), "utf8")),
-  );
+  const journal = readCalendarJournal();
   const target = journal.entries.find((entry) => entry.tag === GENERATION_MIGRATION);
   if (target === undefined)
     throw new AppError(ERROR_IDS.DB_INVARIANT, "Calendar generation migration missing");
