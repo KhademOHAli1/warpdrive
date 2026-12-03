@@ -1,15 +1,14 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { copyFile, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { expect, it, onTestFinished } from "vitest";
-import { copyOriginalCalendarHistory } from "@/features/activities/providers/google/accountConnectionMigration.schema-helpers";
 import type { TestDb } from "@/test/db";
 import { applyMigrations } from "./migrate";
-import { freshMigrationDb, ledger } from "./migrationAdmission.test-helpers";
+import { freshMigrationDb, ledger, migrationFolder } from "./migrationAdmission.test-helpers";
 
 async function originalCalendarSource(folder: string) {
   const migrations = readMigrationFiles({ migrationsFolder: folder });
@@ -44,9 +43,15 @@ async function calendarState(h: TestDb) {
 it("refuses original Calendar 0092 without changing its ledger, activity or revision guard", async () => {
   const h = await freshMigrationDb();
   onTestFinished(() => h.close());
-  const folder = await mkdtemp(join(tmpdir(), "warpdrive-calendar-admission-"));
-  onTestFinished(() => rm(folder, { recursive: true, force: true }));
-  copyOriginalCalendarHistory(folder);
+  const { folder, dispose } = await migrationFolder(83); // Canonical through the common 0082.
+  onTestFinished(dispose);
+  const archive = fileURLToPath(
+    new URL("../../docs/migration-history/calendar-original/", import.meta.url),
+  );
+  await copyFile(join(archive, "_journal.json"), join(folder, "meta/_journal.json"));
+  for (const name of await readdir(archive)) {
+    if (name.endsWith(".sql")) await copyFile(join(archive, name), join(folder, name));
+  }
   const original = await originalCalendarSource(folder);
   // Pin the original journal bytes and the 93 ordered SQL file hashes independently of main.
   expect(original.digest).toBe("34e6343405c142cb65070542a2edd6e43bf80777ce464d96275ed614860e50b3");
