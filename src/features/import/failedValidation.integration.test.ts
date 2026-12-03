@@ -37,9 +37,7 @@ it("corrects a failed validation on the same batch, revalidates the new generati
         db,
         { data: { batchId, mappingGeneration: 1 } },
         "validate",
-        async () => {
-          throw new Error("validation interrupted");
-        },
+        () => Promise.reject(new Error("validation interrupted")),
         signal,
       ),
     ).rejects.toThrow("validation interrupted");
