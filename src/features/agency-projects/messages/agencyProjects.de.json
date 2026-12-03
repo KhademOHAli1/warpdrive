@@ -1,5 +1,20 @@
 {
   "createProject": "Projekt anlegen",
+  "anchors": {
+    "person": "Kontakt (optional)",
+    "deal": "Deal (optional)",
+    "searchPeople": "Kontakte suchen",
+    "searchDeals": "Deals suchen",
+    "selectedPerson": "Kontakt ausgewählt",
+    "selectedDeal": "Deal ausgewählt",
+    "clearPerson": "Kontaktauswahl aufheben",
+    "clearDeal": "Dealauswahl aufheben",
+    "clear": "Entfernen",
+    "loading": "Suche läuft…",
+    "empty": "Keine Treffer.",
+    "failed": "Passende Einträge konnten nicht geladen werden.",
+    "retry": "Erneut versuchen"
+  },
   "projectName": "Projektname",
   "internalOwner": "Intern verantwortlich",
   "unavailableContext": "Ein Projekt kann hier nicht angelegt werden.",

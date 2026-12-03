@@ -11,8 +11,7 @@ module owner's response to the interfaces available to Projects and the decision
 The `/projects` page uses the ordinary authenticated application shell. The module defaults
 to disabled and an accepted active administrator can enable it. Project creation is a
 separate high-risk `project.create` grant, false by default for regular users. The first
-creation screen selects a visible client organization and accepted active internal owner.
-The service also validates explicit deal/person/organization anchors and their coherence.
+creation screen selects a visible client organization and an active internal owner who has accepted their invitation. Staff can also link an existing contact and acquisition deal, including a won or lost deal. Each lookup returns compatible CRM records visible to both the creator and the selected owner. Creating the project preserves the linked CRM records and their sales history.
 
 Create, read, start and every list continuation recheck the current native session, accepted
 active staff and persisted module gate inside the existing current-authority fence. Short

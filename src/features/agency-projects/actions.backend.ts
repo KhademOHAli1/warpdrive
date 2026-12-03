@@ -7,6 +7,7 @@ import { createNativeProjectRepository } from "./nativeProject";
 import { listNativeProjects } from "./nativeProjectList";
 import { enableNativeProjects, projectCreationOptions, projectWorkspace } from "./nativeViews";
 import { projectStartInputSchema } from "./persistence/projectStartInput";
+import { projectAnchorOptions } from "./projectAnchorOptions";
 import { projectCreateInputSchema } from "./projectCreationInput";
 import type { ProjectCreationOutcome } from "./projectCreationUiTypes";
 import type { ProjectStartOutcome } from "./projectWorkspaceTypes";
@@ -60,6 +61,12 @@ export async function readAgencyProjectAction(expectedActorId: string, raw: unkn
   return who === null || !parsed.success
     ? err("project_unavailable" as const)
     : projectWorkspace(db, who, parsed.data, AbortSignal.timeout(10_000));
+}
+export async function agencyProjectAnchorOptionsAction(expectedActorId: string, raw: unknown) {
+  const who = await actionContext(expectedActorId);
+  return who === null
+    ? err("project_unavailable" as const)
+    : projectAnchorOptions(db, who, raw, AbortSignal.timeout(10_000));
 }
 export async function agencyProjectOptionsAction(expectedActorId: string, raw: unknown) {
   const who = await actionContext(expectedActorId);

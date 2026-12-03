@@ -1,22 +1,37 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Combobox } from "@/components/ui/Combobox";
 import { useLocalePreferences } from "@/features/i18n/LocaleProvider";
+import { BLOCK_CLASS } from "@/features/observability/replayMasking";
 import { readCsrfToken } from "@/utils/csrfCookie";
-import { agencyProjectOptionsAction, createAgencyProjectAction } from "./actions";
+import {
+  agencyProjectAnchorOptionsAction,
+  agencyProjectOptionsAction,
+  createAgencyProjectAction,
+} from "./actions";
 import { agencyProjectsTranslator } from "./agencyProjectsMessages";
 import { ProjectCreationForm } from "./ProjectCreationForm";
-import type { ProjectCreationDraft } from "./projectCreationUiTypes";
+import type { ProjectAnchorLookup, ProjectCreationDraft } from "./projectCreationUiTypes";
 
 type Choice = { id: string; label: string };
-export function ProjectCreatePanel(props: {
+type PanelProps = {
   actorId: string;
   actorName: string;
   onCreated: (id: string) => void;
-}) {
+};
+
+export function ProjectCreatePanel(props: PanelProps) {
+  return <ProjectCreateFields key={props.actorId} {...props} />;
+}
+
+function ProjectCreateFields(props: PanelProps) {
   const { locale, numberingSystem } = useLocalePreferences();
   const t = agencyProjectsTranslator(locale, numberingSystem);
+  const lookupAnchors = useCallback<ProjectAnchorLookup>(
+    (input) => agencyProjectAnchorOptionsAction(props.actorId, input),
+    [props.actorId],
+  );
   const [query, setQuery] = useState("");
   const [choices, setChoices] = useState<{ clients: Choice[]; owners: Choice[] }>({
     clients: [],
@@ -69,10 +84,11 @@ export function ProjectCreatePanel(props: {
   const contextKey = client === null ? "" : `${props.actorId}:${client.id}`;
   const draft = drafts[contextKey];
   return (
-    <section className="space-y-4">
+    <section className={`${BLOCK_CLASS} ph-no-capture space-y-4`}>
       <h2 className="text-lg font-semibold">{t("createProject")}</h2>
       <Combobox
         ariaLabel={t("screen.client")}
+        contentClassName={`${BLOCK_CLASS} ph-no-capture`}
         placeholder={t("screen.chooseClient")}
         value={client?.id ?? ""}
         options={choices.clients.map(({ id, label }) => ({ value: id, label }))}
@@ -90,7 +106,14 @@ export function ProjectCreatePanel(props: {
                   [contextKey]: {
                     ...draft,
                     attempt: null,
-                    input: { ...draft.input, intentId: crypto.randomUUID(), title: "" },
+                    anchors: {},
+                    input: {
+                      ...draft.input,
+                      intentId: crypto.randomUUID(),
+                      title: "",
+                      personId: null,
+                      dealId: null,
+                    },
                   },
                 }));
                 setCompleted((current) => {
@@ -109,6 +132,7 @@ export function ProjectCreatePanel(props: {
             draft={draft}
             contextLabel={client.label}
             canCreate
+            lookupAnchors={lookupAnchors}
             owners={choices.owners}
             onDraftChange={(next) => setDrafts((current) => ({ ...current, [contextKey]: next }))}
             submit={async (input, signal) => {

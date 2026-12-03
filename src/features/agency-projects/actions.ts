@@ -32,6 +32,12 @@ export async function readAgencyProjectAction(
   return invokeAction("features/agency-projects/actions.readAgencyProjectAction", args);
 }
 
+export async function agencyProjectAnchorOptionsAction(
+  ...args: Parameters<Implementation["agencyProjectAnchorOptionsAction"]>
+): ReturnType<Implementation["agencyProjectAnchorOptionsAction"]> {
+  return invokeAction("features/agency-projects/actions.agencyProjectAnchorOptionsAction", args);
+}
+
 export async function agencyProjectOptionsAction(
   ...args: Parameters<Implementation["agencyProjectOptionsAction"]>
 ): ReturnType<Implementation["agencyProjectOptionsAction"]> {

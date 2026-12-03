@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { type ProjectCreateInput, projectCreateInputSchema } from "./projectCreationInput";
 import type {
+  ProjectAnchorChoice,
+  ProjectAnchorKind,
   ProjectCreationAttempt,
   ProjectCreationFormProps,
   ProjectCreationOutcome,
@@ -141,7 +143,40 @@ export function useProjectCreationSubmission(props: ProjectCreationFormProps) {
   function edit(input: Partial<Pick<ProjectCreateInput, "title" | "ownerUserId">>): void {
     if (locked) return;
     setState(initialState);
-    props.onDraftChange({ ...props.draft, input: { ...props.draft.input, ...input } });
+    const draft = props.draft;
+    if (
+      props.lookupAnchors &&
+      draft.input.orgId !== null &&
+      input.ownerUserId !== undefined &&
+      input.ownerUserId !== draft.input.ownerUserId
+    ) {
+      props.onDraftChange({
+        ...draft,
+        anchors: {},
+        input: { ...draft.input, ...input, personId: null, dealId: null },
+      });
+      return;
+    }
+    props.onDraftChange({ ...draft, input: { ...draft.input, ...input } });
+  }
+
+  function hideAnchorLabels() {
+    const draft = props.draft;
+    if (draft.anchors?.person || draft.anchors?.deal) {
+      props.onDraftChange({ ...draft, anchors: {} });
+    }
+  }
+
+  function selectAnchor(kind: ProjectAnchorKind, choice: ProjectAnchorChoice | null) {
+    if (locked) return;
+    setState(initialState);
+    const draft = props.draft;
+    const field = kind === "person" ? "personId" : "dealId";
+    props.onDraftChange({
+      ...draft,
+      input: { ...draft.input, [field]: choice?.id ?? null },
+      anchors: { ...draft.anchors, [kind]: choice },
+    });
   }
 
   return {
@@ -151,5 +186,7 @@ export function useProjectCreationSubmission(props: ProjectCreationFormProps) {
     draft: { ...props.draft, input: visibleState.attempt?.rawInput ?? props.draft.input },
     submit,
     edit,
+    selectAnchor,
+    hideAnchorLabels,
   };
 }
