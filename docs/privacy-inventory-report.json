@@ -1,8 +1,8 @@
 {
   "registryVersion": 1,
   "evidenceLevel": "source_inventory",
-  "sourceFingerprint": "49030087b0cc3a9d22889d030157588a16526d907ab778a8a6383024a85693fd",
-  "sourceFiles": 3596,
+  "sourceFingerprint": "281eca3454c0422b3e0da4d9a776d5d39f25ee0836574aa13f9464feabb5b319",
+  "sourceFiles": 3566,
   "discoveredCounts": {
     "browserStore": 7,
     "derived": 508,
