@@ -5,6 +5,9 @@ application. The original twelve-package, ninety-six-task programme remains unch
 Supporting review-history, template-preview and pure policy components are retained; this
 increment does not enable their future persistence or execution journeys.
 
+The [owner and extension contract register](owner-extension-contracts.md) links each
+module owner's response to the interfaces available to Projects and the decisions still open.
+
 The `/projects` page uses the ordinary authenticated application shell. The module defaults
 to disabled and an accepted active administrator can enable it. Project creation is a
 separate high-risk `project.create` grant, false by default for regular users. The first
