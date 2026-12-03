@@ -4,14 +4,14 @@
   "result": "accepted",
   "canonical_id": "agency/AP-00.1",
   "acceptance_sha256": "3db2d63c4038cc11d3bec7ca300536c3afc070237f8c7bacf49cbb9878358747",
-  "reviewed_revision": "a6bbd79ef0d8259a9df40513c979a72659d0dc36",
-  "reviewed_at_utc": "2026-12-03T15:09:26.974315+00:00",
+  "reviewed_revision": "cf47f4de787cb8f4078dcb72d14063f5f18a2bef",
+  "reviewed_at_utc": "2026-12-03T15:13:52.100283+00:00",
   "reviewer_agent": {
     "runtime": "codex",
     "session_id": "01a23be5-12a4-7790-9296-0b2b190997c0",
     "task_id": "/root/operations"
   },
-  "summary": "I reviewed the complete AP-00.1 source inventory at the December supplement commit. The selected application and documentation revisions, working-copy exclusions, availability of installed ledgers and ownership of validation resources agree with the recorded sources. The November inventory remains verifiable at its observation date.",
+  "summary": "I reviewed the complete AP-00.1 source inventory at the formatted December supplement revision. The selected application and documentation revisions, working-copy exclusions, availability of installed ledgers and ownership of validation resources agree with the recorded sources. The November inventory remains verifiable at its observation date.",
   "limitations": "The owner branch query and checkout status describe 3 December 2026. A missing public branch gives no evidence about private branches or workspaces. The nine idle receipts describe 2 November 2026. I accessed no private ledgers or peer processes and performed no preview operations. This review covers AC1 source provenance. Separate evidence is required for migration compatibility, service liveness, Agency interfaces, user journeys, release and deployment.",
   "criteria": [
     {
@@ -19,14 +19,14 @@
       "result": "passed",
       "assessment": "The December supplement identifies public main as the application source and a two-document branch commit as the register source. I verified both full commit and tree IDs, the seven historical owner cuts, the named remote refs and the listed working-copy paths. The selected Git trees exclude all observed dirty paths. The current work agreement assigns validation resources to the task that starts them. The canonical source journal ends at 0120. The private applied-ledger boundary and the dates of the older service observations are explicit. Both approved and execution registers preserve the same 96-task dependency graph. These observations cover the full AC1 and T00 requirement.",
       "evidence": [
-        "https://github.com/KhademOHAli1/warpdrive/blob/a6bbd79ef0d8259a9df40513c979a72659d0dc36/docs/delivery/agency-source-inventory-20261203.md",
-        "https://github.com/KhademOHAli1/warpdrive/blob/a6bbd79ef0d8259a9df40513c979a72659d0dc36/docs/delivery/agency-source-inventory-20261104.json",
+        "https://github.com/KhademOHAli1/warpdrive/blob/cf47f4de787cb8f4078dcb72d14063f5f18a2bef/docs/delivery/agency-source-inventory-20261203.md",
+        "https://github.com/KhademOHAli1/warpdrive/blob/cf47f4de787cb8f4078dcb72d14063f5f18a2bef/docs/delivery/agency-source-inventory-20261104.json",
         "https://github.com/KhademOHAli1/warpdrive/commit/fa2aadfcaa2d2b9e2fda341c80f8bee0d37bfea9",
         "https://github.com/KhademOHAli1/warpdrive/commit/3df742e80ba764e03d0974eb326b35a4c1860a3d",
         "https://github.com/KhademOHAli1/warpdrive/blob/fa2aadfcaa2d2b9e2fda341c80f8bee0d37bfea9/AGENTS.md",
         "https://github.com/KhademOHAli1/warpdrive/blob/fa2aadfcaa2d2b9e2fda341c80f8bee0d37bfea9/drizzle/meta/_journal.json",
-        "https://github.com/KhademOHAli1/warpdrive/blob/a6bbd79ef0d8259a9df40513c979a72659d0dc36/docs/delivery/sources/agency/approved/TEST-MATRIX.md",
-        "https://github.com/KhademOHAli1/warpdrive/blob/a6bbd79ef0d8259a9df40513c979a72659d0dc36/docs/development/preserved/2026-11-02/settings/handoff/2026-11-02/chat-terminal-receipt.json.source",
+        "https://github.com/KhademOHAli1/warpdrive/blob/cf47f4de787cb8f4078dcb72d14063f5f18a2bef/docs/delivery/sources/agency/approved/TEST-MATRIX.md",
+        "https://github.com/KhademOHAli1/warpdrive/blob/cf47f4de787cb8f4078dcb72d14063f5f18a2bef/docs/development/preserved/2026-11-02/settings/handoff/2026-11-02/chat-terminal-receipt.json.source",
         "https://github.com/KhademOHAli1/warpdrive/issues/736#issuecomment-6645555838"
       ]
     }
@@ -37,7 +37,8 @@
     "archive": "At the November cut I verified the 15 embedded SHA-256 pins. At the December review cut I verified all eight manifest hashes and the ancestry of their original heads. For all 2,282 entries I read both the source path at its original module head and the archived path at the review cut. Git blob IDs, byte counts, SHA-256 digests and contents agreed.",
     "source_tasks": "I parsed both CSVs and confirmed 96 unique task IDs and 201 identical dependency edges. Every referenced ID exists, topological sorting completed and all 96 historical execution acceptance flags remain false. The canonical acceptance digest and both original task bindings are unchanged.",
     "changed_review_inputs": "Four unrelated Settings and Newsletter entries were added to the roadmap. All earlier roadmap entries are unchanged. The revised shared work agreement retains module ownership, permits user-authorized feature owners to merge reviewed work and assigns isolated validation resources to each task. The supplement records the new agreement. The November coordinator and safe-stop observations remain historical.",
-    "prior_acceptance": "I separately verified the original approval using the release gate and trusted repository policies from its accepted main commit 3d50ce207c66db1e5414d4128f55aa110fea809e. Its eight required CI and CodeQL jobs passed. The four additional declared checks also passed on that commit. Those results establish the earlier acceptance only."
+    "prior_acceptance": "I separately verified the original approval using the release gate and trusted repository policies from its accepted main commit 3d50ce207c66db1e5414d4128f55aa110fea809e. Its eight required CI and CodeQL jobs passed. The four additional declared checks also passed on that commit. Those results establish the earlier acceptance only.",
+    "formatted_inventory": "I compared the prior reviewed inventory at a6bbd79ef0d8259a9df40513c979a72659d0dc36 with this revision. All four cells in each of the header and seven owner rows are identical after trimming alignment spaces. Only delimiter widths changed in the separator row. Every line outside the table is byte-identical. I recomputed all 17 source digests at this revision. Only the formatted inventory digest changed."
   },
   "source_pins": [
     {
@@ -106,7 +107,7 @@
     },
     {
       "path": "docs/delivery/agency-source-inventory-20261203.md",
-      "sha256": "27c64dcb4fce64c9cea80acab488da63a09623307e1eb080f3905d31b9e27dec"
+      "sha256": "8545e657295d0799d782cd72a489d2903cb1c595fe0016a056266316625351d2"
     }
   ]
 }
