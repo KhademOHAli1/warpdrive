@@ -13,6 +13,8 @@ export const importBatches = pgTable("import_batches", {
   filename: text("filename").notNull(),
   source: text("source").$type<ImportSource>().notNull().default(DEFAULT_IMPORT_SOURCE),
   s3Key: text("s3_key"),
+  commitJobId: uuid("commit_job_id"),
+  mappingGeneration: integer("mapping_generation").notNull().default(0),
   columnMapping: jsonb("column_mapping")
     .$type<Record<string, unknown>>()
     .notNull()

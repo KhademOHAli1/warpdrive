@@ -4,7 +4,7 @@ import { withTestDb } from "@/db/testing";
 import { seedUser } from "@/db/testing/factories";
 import { hydrateActor } from "@/server/hydrateActor";
 import { toImportActor } from "./importActor";
-import { listBatches } from "./results";
+import { getBatchResult, listBatches } from "./results";
 
 it("lists only the actor's own batches, newest first", async () => {
   await withTestDb(async (db) => {
@@ -77,5 +77,42 @@ it("counts imported rows that carry warnings without touching the error count", 
     const actor = toImportActor((await hydrateActor(db, me.id, AbortSignal.timeout(5000)))!);
     const r = await listBatches(db, actor, AbortSignal.timeout(5000));
     expect(r.ok && r.value[0]).toMatchObject({ warnedRows: 1, errorRows: 0 });
+  });
+});
+
+it("returns the same imported, skipped and failed split in history and the terminal result", async () => {
+  await withTestDb(async (db) => {
+    const me = await seedUser(db);
+    const [batch] = await db
+      .insert(importBatches)
+      .values({
+        targetEntity: "person",
+        filename: "mixed.csv",
+        status: "partial",
+        createdBy: me.id,
+        totalRows: 4,
+        importedRows: 2,
+        errorRows: 2,
+      })
+      .returning();
+    if (batch === undefined) throw new Error("Missing test batch");
+    const statuses = ["imported", "skipped_duplicate", "invalid", "failed"] as const;
+    await db.insert(importRows).values(
+      statuses.map((status, index) => ({
+        batchId: batch.id,
+        rowNumber: index + 1,
+        raw: {},
+        status,
+      })),
+    );
+    const signal = AbortSignal.timeout(5000);
+    const actor = toImportActor((await hydrateActor(db, me.id, signal))!);
+    const expected = { imported: 1, skipped: 1, invalid: 2, total: 4 };
+    expect(await getBatchResult(db, actor, batch.id, signal)).toEqual({
+      ok: true,
+      value: expected,
+    });
+    const history = await listBatches(db, actor, signal);
+    expect(history.ok && history.value[0]).toMatchObject({ importedRows: 2, result: expected });
   });
 });

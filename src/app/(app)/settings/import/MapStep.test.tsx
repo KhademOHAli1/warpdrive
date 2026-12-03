@@ -289,3 +289,10 @@ it("offers only the body for the side note of a pipedrive deal import", () => {
   expect(screen.queryByRole("option", { name: "Note[Created]" })).not.toBeInTheDocument();
   expect(screen.queryByRole("option", { name: "Note[Deal ID]" })).not.toBeInTheDocument();
 });
+
+it("offers no side-note option when importing Pipedrive notes themselves", () => {
+  render(<SourceHarness source="pipedrive" target="note" />);
+  expect(
+    screen.queryByRole("checkbox", { name: "Add unmapped columns as a note" }),
+  ).not.toBeInTheDocument();
+});

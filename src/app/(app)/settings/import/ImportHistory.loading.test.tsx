@@ -57,6 +57,7 @@ const fixtureBatch: BatchSummary = {
   importedRows: 3,
   errorRows: 0,
   warnedRows: 0,
+  result: { imported: 2, skipped: 1, invalid: 0, total: 3 },
   createdAt: new Date("2026-11-01T12:00:00Z"),
   undoneAt: null,
 };
@@ -114,6 +115,7 @@ it.each(cases)(
       expect(screen.queryByRole("table")).not.toBeInTheDocument();
     } else {
       expect(screen.getByText(fixtureBatch.filename)).toBeVisible();
+      expect(screen.getByText(IMP.result(2, 1, 0))).toBeVisible();
       expect(screen.queryByText(IMP.historyEmpty)).not.toBeInTheDocument();
       const undoButton = screen.getByRole("button", { name: IMP.undo });
       expect(undoButton).toBeEnabled();
@@ -122,6 +124,7 @@ it.each(cases)(
       view.rerender(content(locale));
       expect(screen.getByRole("alert")).toHaveTextContent(J.loadFailed);
       expect(screen.getByText(fixtureBatch.filename)).toBeVisible();
+      expect(screen.getByText(IMP.result(2, 1, 0))).toBeVisible();
       expect(undoButton).toBeInTheDocument();
       expect(undoButton).toBeEnabled();
       expect(screen.queryByText(IMP.historyEmpty)).not.toBeInTheDocument();
@@ -132,3 +135,11 @@ it.each(cases)(
     expect(document.documentElement.dir).toBe(locale === "fa" ? "rtl" : "ltr");
   },
 );
+
+it("does not describe skipped rows as imported when an older response lacks the outcome split", () => {
+  const legacy = { ...fixtureBatch, result: undefined };
+  query.mockReturnValue({ data: [legacy], isError: false });
+  render(<ImportHistory />);
+  expect(screen.getByText("Result breakdown unavailable")).toBeVisible();
+  expect(screen.queryByText("3 imported, 0 errors")).not.toBeInTheDocument();
+});

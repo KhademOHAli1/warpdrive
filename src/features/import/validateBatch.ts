@@ -18,45 +18,29 @@ export async function validateBatch(
   actor: ImportActor,
   batchId: string,
   signal: AbortSignal,
+  generation?: number,
 ): Promise<Result<{ valid: number; invalid: number }, AppError>> {
-  const owned = await loadOwnedBatch(db, actor, batchId, signal);
-  if (owned.ok === false) return owned;
-  const batch = owned.value;
-  const target = narrowTarget(batch.targetEntity);
-  // safeParse: the columnMapping DB default is {} (schema requires `columns`), so a
-  // validate before setMapping is a caller bad-state, not a server fault. Result, not throw.
-  const parsedMapping = columnMappingSchema.safeParse(batch.columnMapping);
-  if (parsedMapping.success === false) {
-    return err(new AppError(ERROR_IDS.IMPORT_MAPPING_MISSING, "mapping not set", { batchId }));
-  }
-  // normalizeMapping (not the raw parse) so a batch mapped before cross-entity mapping existed,
-  // whose columns carry no `entity`, still resolves to the same destinations.
-  const mapping = normalizeMapping(batch.columnMapping, target);
-  const source = narrowSource(batch.source);
-  const defs = target === "note" ? [] : await listDefs(db, target, {}, signal);
-  signal.throwIfAborted();
-
-  // Fold the "validating" flip, row updates, and final "ready" flip into one tx so a
-  // mid-validate failure rolls back cleanly with no batch stranded in "validating".
   return db.transaction(async (tx) => {
-    // Atomically claim: validate may start only from a pre-validate state (pending is the
-    // legacy createBatch state, mapping_ready the storage flow) or resume a crashed
-    // "validating". A stale validate retry that fires after commit/terminal/undo claims
-    // nothing and no-ops, so it can never regress a committed batch back to "ready".
-    const claim = await tx
+    const owned = await loadOwnedBatch(tx, actor, batchId, signal, "update");
+    if (!owned.ok) return owned;
+    const batch = owned.value;
+    if (
+      (generation !== undefined && generation !== batch.mappingGeneration) ||
+      !["pending", "mapping_ready", "validating"].includes(batch.status)
+    ) {
+      return ok({ valid: batch.validRows, invalid: batch.errorRows });
+    }
+    if (!columnMappingSchema.safeParse(batch.columnMapping).success) {
+      return err(new AppError(ERROR_IDS.IMPORT_MAPPING_MISSING, "mapping not set", { batchId }));
+    }
+    const target = narrowTarget(batch.targetEntity);
+    const mapping = normalizeMapping(batch.columnMapping, target);
+    const source = narrowSource(batch.source);
+    const defs = target === "note" ? [] : await listDefs(tx, target, {}, signal);
+    await tx
       .update(importBatches)
       .set({ status: "validating" })
-      .where(
-        and(
-          eq(importBatches.id, batchId),
-          inArray(importBatches.status, ["pending", "mapping_ready", "validating"]),
-        ),
-      )
-      .returning({ id: importBatches.id });
-    if (claim.length === 0) {
-      const counts = await tallyRows(tx, batchId);
-      return ok({ valid: counts.valid, invalid: counts.invalid });
-    }
+      .where(eq(importBatches.id, batchId));
     const rows = await tx
       .select()
       .from(importRows)

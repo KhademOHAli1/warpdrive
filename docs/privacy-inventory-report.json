@@ -1,20 +1,20 @@
 {
   "registryVersion": 1,
   "evidenceLevel": "source_inventory",
-  "sourceFingerprint": "9c9dcb02ef43361baab1dd13f31eb4eeacd99ccc1fb72ce4eb7bbb6f06098fb5",
-  "sourceFiles": 3410,
+  "sourceFingerprint": "fe1b361455ac2549b172c84be619e7ec28adab6838bd8ae98e946fc9c3aee622",
+  "sourceFiles": 3594,
   "discoveredCounts": {
     "browserStore": 7,
-    "derived": 504,
-    "external": 49,
-    "log": 66,
-    "objectNamespace": 31,
+    "derived": 508,
+    "external": 54,
+    "log": 67,
+    "objectNamespace": 32,
     "queue": 27,
-    "sourceReview": 1154,
+    "sourceReview": 1177,
     "table": 177,
-    "writer": 1236
+    "writer": 1260
   },
-  "classifiedDeclarations": 3649,
+  "classifiedDeclarations": 3768,
   "coverage": {
     "ok": true,
     "missing": [],

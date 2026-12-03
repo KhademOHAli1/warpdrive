@@ -1,72 +1,123 @@
-import { eq } from "drizzle-orm";
-import type { Job, PgBoss } from "pg-boss";
+import { createHash } from "node:crypto";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { fromDrizzle, type Job, type PgBoss } from "pg-boss";
+import { AppError, ERROR_IDS } from "@/constants/errorIds";
 import type { Db } from "@/db/client";
 import { importBatches } from "@/db/schema";
 import { requireBoss } from "@/jobs/requireBoss";
 import type { ImportActor } from "./commit";
+import type { Tx } from "./commitHelpers";
+import { finalizeBatch } from "./finalize";
 import { loadImportActor } from "./importActor";
 
-// Enqueue a { batchId } job on a queue, deduped by singletonKey. No-ops when no pg-boss is
-// set (tests, scripts), mirroring scheduleReminder; in production requireBoss throws instead,
-// because dropping the job there would strand the batch. Shared by all four import phases.
+// Jobs already in pg-boss before mapping correction have no generation and belong to generation 0.
+export interface BatchJobData {
+  batchId: string;
+  mappingGeneration?: number;
+}
+
 export async function enqueueBatchJob(
   queue: string,
   batchId: string,
   signal: AbortSignal,
+  mappingGeneration?: number,
+  tx?: Tx,
 ): Promise<void> {
   signal.throwIfAborted();
   const boss = requireBoss();
-  if (boss === null) return;
-  // pg-boss v12 rejects send() to a queue that was never created. The consumer creates the queue
-  // (registerBatchWorker), but the producer can run first (or the worker may not have booted yet),
-  // in which case the job would be silently dropped and the batch would hang at "uploaded". Create
-  // the queue here too (idempotent) so enqueue never depends on worker boot order.
+  if (boss === null) {
+    // When the action has already changed the batch in this transaction, a missing queue must
+    // roll it back. Nontransactional test/script producers retain their existing no-op.
+    if (tx) throw new AppError(ERROR_IDS.JOBS_BOSS_MISSING, "import job queue unavailable", {});
+    return;
+  }
   await boss.createQueue(queue);
-  await boss.send(queue, { batchId }, { singletonKey: batchId });
+  signal.throwIfAborted();
+  if (mappingGeneration === undefined) {
+    await boss.send(queue, { batchId }, { singletonKey: batchId });
+    return;
+  }
+  const singletonKey = `${batchId.toLowerCase()}:${mappingGeneration}`;
+  // A standard queue doesn't dedupe singletonKey by itself. PostgreSQL accepts a 32-digit
+  // hex UUID, and pg-boss enforces a (name, id) primary key for pending and active deliveries.
+  const id = createHash("sha256").update(singletonKey).digest("hex").slice(0, 32);
+  await boss.send(
+    queue,
+    { batchId, mappingGeneration },
+    { id, singletonKey, db: tx ? fromDrizzle(tx, sql) : undefined },
+  );
 }
 
-// Register a worker that processes { batchId } jobs (pg-boss v12 hands the handler a job
-// ARRAY; guard the empty case). `run` owns the db + timeout signal for the phase.
 export async function registerBatchWorker(
   boss: PgBoss,
   queue: string,
-  run: (job: Job<{ batchId: string }>) => Promise<void>,
+  run: (job: Job<BatchJobData>) => Promise<void>,
 ): Promise<void> {
   await boss.createQueue(queue);
-  await boss.work(queue, async ([job]: Job<{ batchId: string }>[]) => {
-    if (job === undefined) return;
-    await run(job);
+  await boss.work(queue, async ([job]: Job<BatchJobData>[]) => {
+    if (job !== undefined) await run(job);
   });
 }
 
-// Load the batch + rebuild its creator's actor, then run fn. If the creator can no longer be
-// hydrated (deactivated after enqueue), mark the batch "failed" so the wizard's poll resolves
-// rather than waiting forever. On a throw, optionally mark "failed" (a terminal status) then
-// rethrow so pg-boss retries. Validate marks failed on throw; commit does NOT (commitBatch
-// finalizes itself to completed/partial/failed from row states, which must not be clobbered).
+type BatchWorker = (
+  db: Db,
+  actor: ImportActor,
+  batchId: string,
+  signal: AbortSignal,
+  mappingGeneration: number,
+  jobId: string,
+) => Promise<unknown>;
+
 export async function runBatchAsActor(
   db: Db,
-  batchId: string,
-  fn: (db: Db, actor: ImportActor, batchId: string, signal: AbortSignal) => Promise<unknown>,
+  job: { id?: string; data: BatchJobData },
+  phase: "validate" | "commit",
+  fn: BatchWorker,
   signal: AbortSignal,
-  opts: { markFailedOnError?: boolean } = {},
 ): Promise<void> {
-  const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, batchId));
-  if (batch === undefined) return;
+  const { batchId, mappingGeneration = 0 } = job.data;
+  // pg-boss always supplies id. Direct calls without a queue use the batch UUID.
+  const jobId = job.id ?? batchId;
+  const eligible = and(
+    eq(importBatches.id, batchId),
+    eq(importBatches.mappingGeneration, mappingGeneration),
+    phase === "validate"
+      ? inArray(importBatches.status, ["pending", "mapping_ready", "validating"])
+      : and(
+          inArray(importBatches.status, ["ready", "importing"]),
+          or(isNull(importBatches.commitJobId), eq(importBatches.commitJobId, jobId)),
+        ),
+  );
+  const [batch] = await db
+    .select({ createdBy: importBatches.createdBy })
+    .from(importBatches)
+    .where(eligible);
+  if (!batch) return;
   const actor = await loadImportActor(db, batch.createdBy, signal);
-  if (actor === null) {
-    await db.update(importBatches).set({ status: "failed" }).where(eq(importBatches.id, batch.id));
+  if (!actor) {
+    if (phase === "commit") {
+      // The creator may have been deactivated between a crash and its retry. Preserve
+      // any rows already imported so history and undo can still find the partial batch.
+      await db.transaction(async (tx) => {
+        const claim = await tx
+          .update(importBatches)
+          .set({ status: "importing", commitJobId: jobId })
+          .where(eligible)
+          .returning({ id: importBatches.id });
+        if (claim.length > 0) await finalizeBatch(tx, batchId, jobId, "failed");
+      });
+    } else {
+      await db.update(importBatches).set({ status: "failed" }).where(eligible);
+    }
     return;
   }
   try {
-    await fn(db, actor, batch.id, signal);
-  } catch (e) {
-    if (opts.markFailedOnError !== false) {
-      await db
-        .update(importBatches)
-        .set({ status: "failed" })
-        .where(eq(importBatches.id, batch.id));
-    }
-    throw e;
+    await fn(db, actor, batchId, signal, mappingGeneration, jobId);
+  } catch (error) {
+    // Recheck the version and phase on the write: a correction or a successful duplicate
+    // may have taken effect since the read. Commit finalizes from its own actual row outcomes.
+    if (phase === "validate")
+      await db.update(importBatches).set({ status: "failed" }).where(eligible);
+    throw error;
   }
 }

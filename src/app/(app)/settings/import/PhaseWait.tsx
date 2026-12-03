@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { ERROR_IDS } from "@/constants/errorIds";
 import { useSettingsMessages } from "@/features/identity/useSettingsMessages";
+import { commitStarted } from "@/features/import/recoverWizard";
 import { useImportProgress } from "@/features/import/useImportProgress";
 import { trpc } from "@/lib/trpc-client";
 import { ImportQueryFeedback } from "./ImportQueryFeedback";
@@ -9,6 +10,8 @@ import { ProgressBar } from "./ProgressBar";
 
 // The batch fields a wait step reads once its phase finishes.
 interface ReadyBatch {
+  id: string;
+  mappingGeneration: number;
   headers: string[] | null;
   previewRows: Record<string, string>[] | null;
   totalRows: number;
@@ -18,10 +21,12 @@ interface ReadyBatch {
 
 export interface PhaseWaitProps {
   batchId: string;
+  expectedGeneration?: number;
   // The status that signals this phase is done (prepare -> mapping_ready, validate -> ready).
   until: "mapping_ready" | "ready";
   onReady: (batch: ReadyBatch) => void;
   onError: (id: string) => void;
+  onConflict?: () => void;
   label: string;
 }
 
@@ -29,9 +34,11 @@ export interface PhaseWaitProps {
 // finished batch to onReady (or reports failure). Polling backs up the realtime stream.
 export function PhaseWait({
   batchId,
+  expectedGeneration,
   until,
   onReady,
   onError,
+  onConflict,
   label,
 }: PhaseWaitProps): React.ReactNode {
   const L = useSettingsMessages();
@@ -39,14 +46,18 @@ export function PhaseWait({
 
   const progress = useImportProgress(batchId);
   const query = trpc.import.getBatch.useQuery(
-    { batchId },
+    { batchId, expectedGeneration },
     {
       refetchInterval: (q) => {
-        const s = q.state.data?.status;
+        const data = q.state.data;
+        if (expectedGeneration !== undefined && data?.mappingGeneration !== expectedGeneration)
+          return 1000;
+        const s = data?.status;
         return s === until || s === "failed" ? false : 1000;
       },
     },
   );
+  const errorCode = query.error?.data?.code;
   const batch = query.data;
 
   // Mirror the polled batch into a ref (written after commit, not during render, per concurrent-
@@ -60,14 +71,34 @@ export function PhaseWait({
   useEffect(() => {
     // Read status (the trigger) reactively; read the full batch payload from the ref so this only
     // fires on a phase transition, not on every progress-updating poll tick.
-    if (query.isError) return;
+    if (query.isError) {
+      if (errorCode === "CONFLICT") onConflict?.();
+      return;
+    }
     const status = batch?.status;
     if (status === undefined) return;
     const b = batchRef.current;
-    if (b === undefined) return;
+    if (
+      b === undefined ||
+      b.id !== batchId ||
+      (expectedGeneration !== undefined && batch?.mappingGeneration !== expectedGeneration)
+    )
+      return;
     if (status === until) onReady(b);
+    else if (until === "ready" && commitStarted(status) && onConflict) onConflict();
     else if (status === "failed") onError(ERROR_IDS.IMPORT_PARSE_FAILED);
-  }, [batch?.status, query.isError, until, onReady, onError]);
+  }, [
+    batch?.status,
+    batch?.mappingGeneration,
+    batchId,
+    expectedGeneration,
+    query.isError,
+    errorCode,
+    onConflict,
+    until,
+    onReady,
+    onError,
+  ]);
 
   if (query.isError)
     return (

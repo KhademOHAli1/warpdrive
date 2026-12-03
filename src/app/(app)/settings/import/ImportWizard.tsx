@@ -1,5 +1,7 @@
 "use client";
 import { useReducer, useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { ERROR_IDS } from "@/constants/errorIds";
 import { useSettingsMessages } from "@/features/identity/useSettingsMessages";
 import { commitBatchAction, setMappingAction } from "@/features/import/actions";
 import { eligibleFields } from "@/features/import/eligibleFields";
@@ -15,6 +17,7 @@ import type { CustomFieldDef } from "@/types/customFields";
 import { assertNever } from "@/types/result";
 import { readCsrfToken } from "@/utils/csrfCookie";
 import { CommitStep } from "./CommitStep";
+import { ImportRecovery, type RecoveryReason } from "./ImportRecovery";
 import { LeaveImportDialog } from "./LeaveImportDialog";
 import { MappingReviewDialog } from "./MappingReviewDialog";
 import { type HiddenBuiltinsMap, MapStep } from "./MapStep";
@@ -60,6 +63,7 @@ export function ImportWizard(props: ImportWizardProps): React.ReactNode {
   const [state, dispatch] = useReducer(wizardReducer, undefined, initialWizardState);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [recovery, setRecovery] = useState<RecoveryReason | null>(null);
   const requestPending = useRef(false);
   const defs = defsForTarget(props, state.target);
   const hiddenBuiltins: HiddenBuiltinsMap = Object.fromEntries(
@@ -83,13 +87,24 @@ export function ImportWizard(props: ImportWizardProps): React.ReactNode {
     setError(null);
     try {
       const m = await setMappingAction(
-        { batchId: state.batchId, mapping: buildColumnMapping(state) },
+        {
+          batchId: state.batchId,
+          mapping: buildColumnMapping(state),
+          expectedGeneration: state.mappingGeneration,
+        },
         readCsrfToken(),
       );
-      if (!m.ok) setError(m.error.id);
-      else dispatch({ type: "goto", step: "validating" });
+      if (!m.ok) {
+        if (m.error.id === ERROR_IDS.IMPORT_BAD_STATE) setRecovery("conflict");
+        else setError(m.error.id);
+      } else
+        dispatch({
+          type: "mappingSaved",
+          batchId: m.value.batchId,
+          mappingGeneration: m.value.mappingGeneration,
+        });
     } catch {
-      setError(IMP.errorGeneric);
+      setRecovery("mapping");
     } finally {
       requestPending.current = false;
       setBusy(false);
@@ -103,6 +118,7 @@ export function ImportWizard(props: ImportWizardProps): React.ReactNode {
       state.step !== "preview" ||
       state.validation === null ||
       state.validation.valid === 0 ||
+      recovery !== null ||
       requestPending.current
     )
       return;
@@ -110,11 +126,16 @@ export function ImportWizard(props: ImportWizardProps): React.ReactNode {
     setBusy(true);
     setError(null);
     try {
-      const r = await commitBatchAction({ batchId: state.batchId }, readCsrfToken());
-      if (!r.ok) setError(r.error.id);
-      else dispatch({ type: "goto", step: "commit" });
+      const r = await commitBatchAction(
+        { batchId: state.batchId, expectedGeneration: state.mappingGeneration },
+        readCsrfToken(),
+      );
+      if (!r.ok) {
+        if (r.error.id === ERROR_IDS.IMPORT_BAD_STATE) setRecovery("conflict");
+        else setError(r.error.id);
+      } else dispatch({ type: "goto", step: "commit" });
     } catch {
-      setError(IMP.errorGeneric);
+      setRecovery("commit");
     } finally {
       requestPending.current = false;
       setBusy(false);
@@ -165,7 +186,7 @@ export function ImportWizard(props: ImportWizardProps): React.ReactNode {
             onError={setError}
           />
         )}
-        {state.step === "map" && (
+        {recovery === null && state.step === "map" && (
           <MapStep
             state={state}
             dispatch={dispatch}
@@ -175,41 +196,80 @@ export function ImportWizard(props: ImportWizardProps): React.ReactNode {
             onContinue={() => void saveAndValidate()}
           />
         )}
-        {state.step === "validating" && state.batchId !== null && (
+        {recovery === null && state.step === "validating" && state.batchId !== null && (
           <PhaseWait
             batchId={state.batchId}
+            expectedGeneration={state.mappingGeneration}
             until="ready"
+            onConflict={() => setRecovery("conflict")}
             label={IMP.importing}
             onReady={(b) =>
               dispatch({
                 type: "validated",
+                batchId: b.id,
+                mappingGeneration: b.mappingGeneration,
                 validation: { valid: b.validRows, invalid: b.errorRows },
               })
             }
             onError={setError}
           />
         )}
-        {state.step === "preview" && state.batchId !== null && state.validation !== null && (
-          <div className="space-y-5">
-            <MappingReviewDialog
-              state={state}
-              defs={defs}
-              hiddenBuiltins={hiddenBuiltins}
-              busy={busy}
-              onStartOver={() => {
-                if (!requestPending.current) dispatch({ type: "reset" });
-              }}
-            />
-            <PreviewStep
-              target={state.target}
-              defs={defs}
-              batchId={state.batchId}
-              validation={state.validation}
-              busy={busy}
-              onCommit={() => void commit()}
-            />
-          </div>
+        {recovery !== null && state.batchId !== null && (
+          <ImportRecovery
+            batchId={state.batchId}
+            expectedGeneration={state.mappingGeneration}
+            reason={recovery}
+            hasDraft={state.step === "map"}
+            onRecovered={(batch, keepDraft) => {
+              dispatch({ type: "recover", batch, keepDraft });
+              setRecovery(null);
+              setError(null);
+            }}
+          />
         )}
+        {recovery === null &&
+          state.step === "preview" &&
+          state.batchId !== null &&
+          state.validation !== null && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    if (requestPending.current) return;
+                    setError(null);
+                    dispatch({ type: "goto", step: "map" });
+                  }}
+                >
+                  {L._extra.importJourney.backToMapping}
+                </Button>
+                <MappingReviewDialog
+                  state={state}
+                  defs={defs}
+                  hiddenBuiltins={hiddenBuiltins}
+                  busy={busy}
+                  onStartOver={() => {
+                    if (!requestPending.current) dispatch({ type: "reset" });
+                  }}
+                />
+              </div>
+              <PreviewStep
+                key={state.mappingGeneration}
+                mapping={state}
+                expectedGeneration={state.mappingGeneration}
+                target={state.target}
+                defs={defs}
+                batchId={state.batchId}
+                validation={state.validation}
+                busy={busy}
+                onCommit={() => void commit()}
+                onConflict={() => setRecovery("conflict")}
+              />
+            </div>
+          )}
         {state.step === "commit" && state.batchId !== null && (
           <CommitStep batchId={state.batchId} onReset={() => dispatch({ type: "reset" })} />
         )}

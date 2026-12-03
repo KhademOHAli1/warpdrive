@@ -1,18 +1,19 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { AppError, ERROR_IDS } from "@/constants/errorIds";
 import type { Db } from "@/db/client";
 import { importBatches, importRows } from "@/db/schema";
 import { err, ok, type Result } from "@/types/result";
-import { loadOwnedBatch, narrowSource, narrowTarget } from "./batchHelpers";
+import { loadOwnedBatch, narrowTarget } from "./batchHelpers";
 import { commitRow, type ImportActor } from "./commit";
 import { finalizeBatch } from "./finalize";
 import { publishImportProgress, shouldEmit } from "./progress";
-import { type ColumnMappingInput, columnMappingSchema, mappingEntityErrors } from "./schemas";
+import { columnMappingSchema } from "./schemas";
 import type { ImportTarget } from "./wizardState";
 
 // validateBatch lives in its own module (batch.ts hit the file-size cap) but stays part of this
 // module's public surface: validateJob and the wizard pipeline import it from here.
 export { getBatch, listRows } from "./batchRead";
+export { setMapping } from "./setMapping";
 export { validateBatch } from "./validateBatch";
 
 export type CreateBatchArgs = {
@@ -59,38 +60,6 @@ export async function createBatch(
   });
 }
 
-// Persist the column mapping. Status stays pending. Ownership-gated.
-export async function setMapping(
-  db: Db,
-  actor: ImportActor,
-  batchId: string,
-  mapping: ColumnMappingInput,
-  signal: AbortSignal,
-): Promise<Result<{ batchId: string }, AppError>> {
-  const owned = await loadOwnedBatch(db, actor, batchId, signal);
-  if (owned.ok === false) return owned;
-  // The mapping is client-supplied. Reject columns aimed at an entity this target cannot write
-  // before it is ever persisted, or commit would create related records nothing links to.
-  const entityErrors = mappingEntityErrors(
-    mapping,
-    narrowTarget(owned.value.targetEntity),
-    narrowSource(owned.value.source),
-  );
-  if (entityErrors.length > 0) {
-    return err(
-      new AppError(ERROR_IDS.IMPORT_MAPPING_ENTITY_INVALID, entityErrors[0] ?? "invalid mapping", {
-        batchId,
-        errors: entityErrors,
-      }),
-    );
-  }
-  await db
-    .update(importBatches)
-    .set({ columnMapping: mapping })
-    .where(eq(importBatches.id, batchId));
-  return ok({ batchId });
-}
-
 // Commit every "valid" row via commitRow (each in its own tx for retry safety).
 // No outer transaction wraps the loop: row commits must land independently.
 export async function commitBatch(
@@ -98,33 +67,33 @@ export async function commitBatch(
   actor: ImportActor,
   batchId: string,
   signal: AbortSignal,
+  generation?: number,
+  jobId?: string,
 ): Promise<Result<{ imported: number; skipped: number; invalid: number }, AppError>> {
-  const owned = await loadOwnedBatch(db, actor, batchId, signal);
-  if (owned.ok === false) return owned;
-  const batch = owned.value;
-  const target = narrowTarget(batch.targetEntity);
-  // safeParse for the same reason as validateBatch: commit before setMapping is a
-  // caller bad-state. Return a Result rather than throwing an uncaught ZodError.
-  const parsedMapping = columnMappingSchema.safeParse(batch.columnMapping);
-  if (parsedMapping.success === false) {
-    return err(new AppError(ERROR_IDS.IMPORT_MAPPING_MISSING, "mapping not set", { batchId }));
-  }
-  const mapping = parsedMapping.data;
-
-  // Atomically claim the commit. "ready" is the fresh start; "importing" is a prior attempt
-  // that crashed before finalizing, which a pg-boss retry must be able to RESUME (commitRow is
-  // per-row idempotent, and singletonKey serializes commit jobs, so no concurrent double-run).
-  // A retry that fires after the batch already finalized (completed/partial/failed) or was
-  // undone/undoing finds none of those states, claims nothing, and no-ops, so a retry never
-  // re-creates records undo deleted nor overwrites a terminal status.
-  const claim = await db
-    .update(importBatches)
-    .set({ status: "importing" })
-    .where(
-      and(eq(importBatches.id, batchId), inArray(importBatches.status, ["ready", "importing"])),
-    )
-    .returning({ id: importBatches.id });
-  if (claim.length === 0) return ok({ imported: 0, skipped: 0, invalid: 0 });
+  // The generation and mapping used for these rows come from the same locked batch.
+  // Importing can resume after a worker crash. Once claimed, remapping is forbidden.
+  const claim = await db.transaction(async (tx) => {
+    const owned = await loadOwnedBatch(tx, actor, batchId, signal, "update");
+    if (!owned.ok) return owned;
+    const batch = owned.value;
+    if (generation !== undefined && generation !== batch.mappingGeneration) return ok(null);
+    // A legacy random-ID delivery and a new deterministic delivery may coexist for
+    // generation zero. Only the original job (including its pg-boss retries) can resume.
+    if (batch.commitJobId !== null && batch.commitJobId !== jobId) return ok(null);
+    const parsed = columnMappingSchema.safeParse(batch.columnMapping);
+    if (!parsed.success) {
+      return err(new AppError(ERROR_IDS.IMPORT_MAPPING_MISSING, "mapping not set", { batchId }));
+    }
+    if (batch.status !== "ready" && batch.status !== "importing") return ok(null);
+    await tx
+      .update(importBatches)
+      .set({ status: "importing", commitJobId: jobId })
+      .where(eq(importBatches.id, batchId));
+    return ok({ target: narrowTarget(batch.targetEntity), dedupMode: parsed.data.dedupMode });
+  });
+  if (!claim.ok) return claim;
+  if (claim.value === null) return ok({ imported: 0, skipped: 0, invalid: 0 });
+  const { target, dedupMode } = claim.value;
 
   const rows = await db
     .select({ id: importRows.id })
@@ -140,7 +109,7 @@ export async function commitBatch(
   try {
     for (const row of rows) {
       signal.throwIfAborted();
-      const r = await commitRow(db, actor, row.id, target, mapping.dedupMode, signal);
+      const r = await commitRow(db, actor, row.id, target, dedupMode, signal);
       if (r.ok === false) {
         invalid += 1;
       } else if (r.value.status === "imported") {
@@ -167,7 +136,7 @@ export async function commitBatch(
     // reaches a terminal status (partial when some rows imported, failed when none) instead
     // of stranding at "importing" and looping the wizard poll forever. undo then works on the
     // partial. The commit job does not blanket-mark "failed" for this reason.
-    await finalizeBatch(db, batchId);
+    await finalizeBatch(db, batchId, jobId);
   }
   return ok({ imported, skipped, invalid });
 }

@@ -14,6 +14,24 @@ export interface BatchResult {
   total: number;
 }
 
+// Calculate the same persisted row outcomes for the individual result and history.
+function outcomeCounts() {
+  return {
+    imported: sql<number>`(count(*) filter (where ${importRows.status} = 'imported'))::int`.as(
+      "actually_imported",
+    ),
+    skipped:
+      sql<number>`(count(*) filter (where ${importRows.status} = 'skipped_duplicate'))::int`.as(
+        "skipped_duplicates",
+      ),
+    invalid:
+      sql<number>`(count(*) filter (where ${importRows.status} in ('invalid','failed')))::int`.as(
+        "invalid_count",
+      ),
+    total: sql<number>`count(*)::int`.as("row_count"),
+  };
+}
+
 // Exact outcome split computed from row statuses (finalizeBatch conflates imported +
 // skipped_duplicate into importedRows, so it cannot report the split on its own).
 export async function getBatchResult(
@@ -24,25 +42,14 @@ export async function getBatchResult(
 ): Promise<Result<BatchResult, AppError>> {
   const owned = await loadOwnedBatch(db, actor, batchId, signal);
   if (owned.ok === false) return owned;
-  const rows = await db
-    .select({ status: importRows.status, n: sql<number>`count(*)::int` })
+  const [result] = await db
+    .select(outcomeCounts())
     .from(importRows)
-    .where(eq(importRows.batchId, batchId))
-    .groupBy(importRows.status);
-  let imported = 0;
-  let skipped = 0;
-  let invalid = 0;
-  let total = 0;
-  for (const r of rows) {
-    total += r.n;
-    if (r.status === "imported") imported += r.n;
-    else if (r.status === "skipped_duplicate") skipped += r.n;
-    else if (r.status === "invalid" || r.status === "failed") invalid += r.n;
-  }
-  return ok({ imported, skipped, invalid, total });
+    .where(eq(importRows.batchId, batchId));
+  return ok(result ?? { imported: 0, skipped: 0, invalid: 0, total: 0 });
 }
 
-export type BatchSummary = { warnedRows: number } & Pick<
+export type BatchSummary = { warnedRows: number; result?: BatchResult } & Pick<
   ImportBatch,
   | "id"
   | "filename"
@@ -63,7 +70,7 @@ export async function listBatches(
   signal: AbortSignal,
 ): Promise<Result<BatchSummary[], AppError>> {
   signal.throwIfAborted();
-  const rows = await db
+  const recent = db
     .select({
       id: importBatches.id,
       filename: importBatches.filename,
@@ -72,12 +79,6 @@ export async function listBatches(
       totalRows: importBatches.totalRows,
       importedRows: importBatches.importedRows,
       errorRows: importBatches.errorRows,
-      warnedRows: sql<number>`(
-        select count(*)::int from import_rows ir
-        where ir.batch_id = import_batches.id
-          and ir.status = 'imported'
-          and ir.warnings <> '[]'::jsonb
-      )`,
       createdAt: importBatches.createdAt,
       undoneAt: importBatches.undoneAt,
     })
@@ -88,7 +89,30 @@ export async function listBatches(
         inArray(importBatches.status, [...UNDOABLE_IMPORT_STATUSES]),
       ),
     )
-    .orderBy(desc(importBatches.createdAt))
-    .limit(100);
-  return ok(rows);
+    .orderBy(desc(importBatches.createdAt), desc(importBatches.id))
+    .limit(100)
+    .as("recent");
+  const outcomes = db
+    .select({
+      ...outcomeCounts(),
+      warned:
+        sql<number>`(count(*) filter (where ${importRows.status} = 'imported' and ${importRows.warnings} <> '[]'::jsonb))::int`.as(
+          "warned_rows",
+        ),
+    })
+    .from(importRows)
+    .where(eq(importRows.batchId, recent.id))
+    .as("outcomes");
+  const rows = await db
+    .select()
+    .from(recent)
+    .innerJoinLateral(outcomes, sql`true`)
+    .orderBy(desc(recent.createdAt), desc(recent.id));
+  return ok(
+    rows.map(({ recent: batch, outcomes: { warned, ...result } }) => ({
+      ...batch,
+      warnedRows: warned,
+      result,
+    })),
+  );
 }
