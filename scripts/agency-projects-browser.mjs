@@ -60,6 +60,13 @@ export async function seedAgencyBrowserFixture(client, password, flagKeys) {
     "INSERT INTO organizations(id,name,owner_id,visibility_level) VALUES($1,$2,$3,'all')",
     [agencyBrowserClient.id, agencyBrowserClient.name, "00000000-0000-4000-8000-0000000005a2"],
   );
+  await seedAcquisitionRecords(client);
+  await client.query(
+    "INSERT INTO agency_project_settings(id,enabled) VALUES(true,true) ON CONFLICT(id) DO UPDATE SET enabled=true",
+  );
+}
+
+async function seedAcquisitionRecords(client) {
   const ownerId = "00000000-0000-4000-8000-0000000005a2";
   const pipelineId = "00000000-0000-4000-8000-0000000005a7";
   const stageId = "00000000-0000-4000-8000-0000000005a8";
@@ -92,9 +99,6 @@ export async function seedAgencyBrowserFixture(client, password, flagKeys) {
       ],
     );
   }
-  await client.query(
-    "INSERT INTO agency_project_settings(id,enabled) VALUES(true,true) ON CONFLICT(id) DO UPDATE SET enabled=true",
-  );
 }
 
 export async function runAgencyProjectsBrowserSmoke({ journey, signIn, catalog }) {
