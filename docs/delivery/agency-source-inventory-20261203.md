@@ -8,15 +8,15 @@ The public main head was [fa2aadfc](https://github.com/KhademOHAli1/warpdrive/co
 
 The following named historical owner refs were queried on the same remote. A dash means the queried ref was absent. The November cuts remain available by SHA and were verified as ancestors of the selected main. Their original observations, including dirty paths, retain their recorded dates.
 
-| Owner | Historical branch | Retained owner cut | Public branch head at this check |
-| --- | --- | --- | --- |
-| Privacy primary | `codex/privacy-data-lifecycle` | [65a579ee](https://github.com/KhademOHAli1/warpdrive/commit/65a579eec99755b587f33b97445374093d91e4ff) | — |
-| Mail and regional | `codex/local-integrations` | [57f1bae2](https://github.com/KhademOHAli1/warpdrive/commit/57f1bae20563fdc3699d40e4e0c2b631be7e67ba) | — |
-| Combined mail candidate | `codex/mail-platform-candidate` | [fe478340](https://github.com/KhademOHAli1/warpdrive/commit/fe4783403010c8b3cba5b744c4a9e483d298baf0) | — |
-| Integration and workflow | `codex/integration-platform-preview` | [994cecd2](https://github.com/KhademOHAli1/warpdrive/commit/994cecd20a6e56afe4866022c6d2d765ac23af0a) | — |
-| Calendar | `codex/calendar-workflows` | [28031838](https://github.com/KhademOHAli1/warpdrive/commit/2803183809c646a063f78fe954c110adbb2f453f) | — |
-| Settings UX | `codex/settings-ux` | [ec9b3f89](https://github.com/KhademOHAli1/warpdrive/commit/ec9b3f8943e42736edc6713c099fd2ef14068d0a) | — |
-| Sales | `codex/sales-platform-20261031` | [f006b5a5](https://github.com/KhademOHAli1/warpdrive/commit/f006b5a5026449fd2bf792439b9149ba3517feb8) | — |
+| Owner                    | Historical branch                    | Retained owner cut                                                                                    | Public branch head at this check |
+| ------------------------ | ------------------------------------ | ----------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Privacy primary          | `codex/privacy-data-lifecycle`       | [65a579ee](https://github.com/KhademOHAli1/warpdrive/commit/65a579eec99755b587f33b97445374093d91e4ff) | —                                |
+| Mail and regional        | `codex/local-integrations`           | [57f1bae2](https://github.com/KhademOHAli1/warpdrive/commit/57f1bae20563fdc3699d40e4e0c2b631be7e67ba) | —                                |
+| Combined mail candidate  | `codex/mail-platform-candidate`      | [fe478340](https://github.com/KhademOHAli1/warpdrive/commit/fe4783403010c8b3cba5b744c4a9e483d298baf0) | —                                |
+| Integration and workflow | `codex/integration-platform-preview` | [994cecd2](https://github.com/KhademOHAli1/warpdrive/commit/994cecd20a6e56afe4866022c6d2d765ac23af0a) | —                                |
+| Calendar                 | `codex/calendar-workflows`           | [28031838](https://github.com/KhademOHAli1/warpdrive/commit/2803183809c646a063f78fe954c110adbb2f453f) | —                                |
+| Settings UX              | `codex/settings-ux`                  | [ec9b3f89](https://github.com/KhademOHAli1/warpdrive/commit/ec9b3f8943e42736edc6713c099fd2ef14068d0a) | —                                |
+| Sales                    | `codex/sales-platform-20261031`      | [f006b5a5](https://github.com/KhademOHAli1/warpdrive/commit/f006b5a5026449fd2bf792439b9149ba3517feb8) | —                                |
 
 ## Working copy exclusions
 
