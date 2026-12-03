@@ -201,6 +201,8 @@ export function ImportWizard(props: ImportWizardProps): React.ReactNode {
             batchId={state.batchId}
             expectedGeneration={state.mappingGeneration}
             until="ready"
+            onStartOver={() => dispatch({ type: "reset" })}
+            onEditFailedMapping={(batch) => dispatch({ type: "recover", batch, keepDraft: false })}
             onConflict={() => setRecovery("conflict")}
             label={IMP.importing}
             onReady={(b) =>
@@ -219,6 +221,11 @@ export function ImportWizard(props: ImportWizardProps): React.ReactNode {
             batchId={state.batchId}
             expectedGeneration={state.mappingGeneration}
             reason={recovery}
+            onStartOver={() => {
+              dispatch({ type: "reset" });
+              setRecovery(null);
+              setError(null);
+            }}
             hasDraft={state.step === "map"}
             onRecovered={(batch, keepDraft) => {
               dispatch({ type: "recover", batch, keepDraft });

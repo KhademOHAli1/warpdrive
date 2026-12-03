@@ -606,6 +606,8 @@
       "beforeValidation": "Wert vor der Prüfung",
       "previousRow": "Vorherige Zeile",
       "nextRow": "Nächste Zeile",
+      "unknownLegacyFailure": "Dieser Import wurde unterbrochen. Der gespeicherte Status zeigt nicht, welcher Schritt fehlgeschlagen ist. Starten Sie einen neuen Import, um es erneut zu versuchen.",
+      "validationStopped": "Die Prüfung wurde unterbrochen. Kehren Sie zur Zuordnung zurück, um Ihre Auswahl zu prüfen und die Validierung erneut zu starten.",
       "batchChanged": "Dieser Import hat sich geändert. Prüfen Sie seinen aktuellen Stand, bevor Sie fortfahren.",
       "openSavedMapping": "Gespeicherte Zuordnung prüfen",
       "keepDraftMapping": "Meine Auswahl weiterbearbeiten",

@@ -7,6 +7,7 @@ import { err, ok, type Result } from "@/types/result";
 import { loadOwnedBatch, narrowSource, narrowTarget } from "./batchHelpers";
 import type { ImportActor } from "./commit";
 import type { Tx } from "./commitHelpers";
+import { failedValidation } from "./failedValidation";
 import { type ColumnMappingInput, columnMappingSchema, mappingEntityErrors } from "./schemas";
 import type { enqueueValidateJob } from "./validateJob";
 
@@ -98,7 +99,8 @@ export async function setMapping(
       current === 0 &&
       previous.success &&
       isDeepStrictEqual(previous.data, proposed);
-    const correction = batch.status === "ready" && expected !== undefined;
+    const correction =
+      (batch.status === "ready" || failedValidation(batch)) && expected !== undefined;
     if (
       (expected ?? 0) !== current ||
       current === 2_147_483_647 ||

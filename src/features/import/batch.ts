@@ -68,7 +68,8 @@ export async function commitBatch(
   batchId: string,
   signal: AbortSignal,
   generation?: number,
-  jobId?: string,
+  // In-process callers have no pg-boss delivery; the batch UUID marks their commit.
+  jobId: string = batchId,
 ): Promise<Result<{ imported: number; skipped: number; invalid: number }, AppError>> {
   // The generation and mapping used for these rows come from the same locked batch.
   // Importing can resume after a worker crash. Once claimed, remapping is forbidden.

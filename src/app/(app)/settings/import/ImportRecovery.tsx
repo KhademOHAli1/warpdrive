@@ -2,8 +2,11 @@
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { useSettingsMessages } from "@/features/identity/useSettingsMessages";
+import { failedValidation, unknownLegacyFailure } from "@/features/import/failedValidation";
 import { commitStarted, type RecoveryBatch } from "@/features/import/recoverWizard";
 import { trpc } from "@/lib/trpc-client";
+
+import { ImportPhaseFailure } from "./ImportPhaseFailure";
 
 export type RecoveryReason = "commit" | "mapping" | "conflict";
 
@@ -15,14 +18,17 @@ export function ImportRecovery({
   reason,
   hasDraft,
   onRecovered,
+  onStartOver,
 }: {
   batchId: string;
   expectedGeneration: number;
   reason: RecoveryReason;
   hasDraft: boolean;
+  onStartOver: () => void;
   onRecovered: (batch: RecoveryBatch, keepDraft: boolean) => void;
 }) {
-  const J = useSettingsMessages()._extra.importJourney;
+  const L = useSettingsMessages();
+  const J = L._extra.importJourney;
   const utils = trpc.useUtils();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -41,7 +47,9 @@ export function ImportRecovery({
         setFailed(true);
         return;
       }
-      if (commitStarted(batch.status) || batch.status === "mapping_ready") {
+      if (failedValidation(batch) || unknownLegacyFailure(batch)) {
+        setSaved(batch);
+      } else if (commitStarted(batch) || batch.status === "mapping_ready") {
         onRecovered(batch, batch.status === "mapping_ready");
       } else if (batch.status === "ready" || batch.status === "validating") {
         // With a matching generation an interrupted commit is known not to have changed
@@ -58,6 +66,17 @@ export function ImportRecovery({
       pending.current = false;
       setBusy(false);
     }
+  }
+  if (saved && unknownLegacyFailure(saved))
+    return <ImportPhaseFailure kind="unknown" onStartOver={onStartOver} />;
+  if (saved && failedValidation(saved)) {
+    return (
+      <ImportPhaseFailure
+        kind="validation"
+        onEdit={() => onRecovered(saved, false)}
+        onKeepDraft={hasDraft ? () => onRecovered(saved, true) : undefined}
+      />
+    );
   }
   return (
     <section className="space-y-2" aria-live="polite">

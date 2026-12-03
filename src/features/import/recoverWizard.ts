@@ -1,5 +1,6 @@
 import { isTerminalImportStatus } from "@/constants/importStatus";
 import type { ImportBatch } from "@/db/schema";
+import { failedValidation, unknownLegacyFailure } from "./failedValidation";
 import { columnMappingSchema, normalizeMapping } from "./schemas";
 import type { WizardState } from "./wizardState";
 
@@ -8,13 +9,19 @@ export type RecoveryBatch = Pick<
   | "id"
   | "targetEntity"
   | "status"
+  | "commitJobId"
   | "mappingGeneration"
   | "columnMapping"
+  | "importedRows"
   | "validRows"
   | "errorRows"
 >;
 
-export function commitStarted(status: ImportBatch["status"]): boolean {
+export function commitStarted(
+  batch: Pick<RecoveryBatch, "status" | "mappingGeneration" | "commitJobId" | "importedRows">,
+): boolean {
+  const { status } = batch;
+  if (failedValidation(batch) || unknownLegacyFailure(batch)) return false;
   return (
     status === "importing" ||
     isTerminalImportStatus(status) ||
@@ -35,10 +42,15 @@ export function recoverWizard(
   )
     return state;
   const current = { ...state, mappingGeneration: batch.mappingGeneration, validation: null };
-  if (commitStarted(batch.status)) return { ...current, step: "commit" };
-  if (batch.status === "mapping_ready" || (keepDraft && batch.status === "ready"))
+  if (commitStarted(batch)) return { ...current, step: "commit" };
+  if (unknownLegacyFailure(batch)) return state;
+  if (
+    batch.status === "mapping_ready" ||
+    (keepDraft && (batch.status === "ready" || failedValidation(batch)))
+  )
     return { ...current, step: "map" };
-  if (batch.status !== "ready" && batch.status !== "validating") return state;
+  if (batch.status !== "ready" && batch.status !== "validating" && !failedValidation(batch))
+    return state;
   if (!columnMappingSchema.safeParse(batch.columnMapping).success) return state;
   const saved = normalizeMapping(batch.columnMapping, state.target);
   return {
@@ -50,7 +62,7 @@ export function recoverWizard(
     phoneCountry: saved.options.phoneCountry,
     dateCalendar: saved.options.dateCalendar,
     dateTimeZone: saved.options.dateTimeZone,
-    step: batch.status === "ready" ? "preview" : "validating",
+    step: failedValidation(batch) ? "map" : batch.status === "ready" ? "preview" : "validating",
     validation:
       batch.status === "ready" ? { valid: batch.validRows, invalid: batch.errorRows } : null,
   };

@@ -33,7 +33,9 @@ const batch: RecoveryBatch = {
   id: "batch",
   targetEntity: "deal",
   status: "ready",
+  commitJobId: null,
   mappingGeneration: 3,
+  importedRows: 0,
   validRows: 3,
   errorRows: 1,
   columnMapping: saved,
@@ -73,4 +75,37 @@ it("ignores an older revision or a different batch and opens terminal status wit
     step: "commit",
     validation: null,
   });
+});
+
+it("reopens a versioned validation failure on its saved mapping or the user's explicit draft", () => {
+  const failed = { ...batch, status: "failed" as const };
+  const checking = { ...draft, step: "validating" as const, validation: { valid: 9, invalid: 0 } };
+  const recovered = recoverWizard(checking, failed, false);
+  expect(recovered).toMatchObject({ step: "map", mappingGeneration: 3, validation: null });
+  expect(recovered.columns).toEqual(recoverWizard(draft, batch, false).columns);
+  expect(recoverWizard(draft, failed, true)).toMatchObject({
+    step: "map",
+    columns: draft.columns,
+    mappingGeneration: 3,
+    validation: null,
+  });
+});
+
+it("uses durable commit evidence for failed runs and leaves an unknown legacy phase unchanged", () => {
+  const failed = { ...batch, status: "failed" as const, mappingGeneration: 0 };
+  const legacy = { ...draft, mappingGeneration: 0 };
+  for (const step of ["map", "validating", "commit"] as const) {
+    const current = { ...legacy, step };
+    expect(recoverWizard(current, failed, false)).toBe(current);
+  }
+  for (const evidence of [
+    { commitJobId: "job" },
+    { importedRows: 1 },
+    { commitJobId: "job", mappingGeneration: 4 },
+  ]) {
+    expect(recoverWizard(legacy, { ...failed, ...evidence }, true)).toMatchObject({
+      step: "commit",
+      validation: null,
+    });
+  }
 });

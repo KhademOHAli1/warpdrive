@@ -606,6 +606,8 @@
       "beforeValidation": "Value before validation",
       "previousRow": "Previous row",
       "nextRow": "Next row",
+      "unknownLegacyFailure": "This import stopped. Its saved status does not identify which step failed. Start a new import to try again.",
+      "validationStopped": "Validation stopped before this mapping could be checked. Return to mapping to review your choices and validate again.",
       "batchChanged": "This batch changed. Check its current status before continuing.",
       "openSavedMapping": "Review saved mapping",
       "keepDraftMapping": "Edit my current choices",

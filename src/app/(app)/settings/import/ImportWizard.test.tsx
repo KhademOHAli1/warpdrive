@@ -80,6 +80,12 @@ vi.mock("@/lib/trpc-client", () => ({
             id: "b1",
             status: batchState.status,
             mappingGeneration: batchState.mappingGeneration,
+            targetEntity: "person",
+            commitJobId: null,
+            importedRows: 0,
+            columnMapping: {
+              columns: { name: { entity: "person", field: "name", key: "", isCustom: false } },
+            },
             headers: ["name", "grade"],
             totalRows: 1,
             validRows: 1,
@@ -366,3 +372,31 @@ it.each(["saved", "draft"] as const)(
     expect(actions.commitBatchAction).not.toHaveBeenCalled();
   },
 );
+
+it("returns from a stopped validation to the same mapping and waits for its new generation", async () => {
+  const view = await preview();
+  fireEvent.click(screen.getByRole("button", { name: "Back to mapping" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await waitFor(() => expect(actions.setMappingAction).toHaveBeenCalledTimes(2));
+  batchState.status = "failed";
+  batchState.mappingGeneration = 2;
+  view.rerender(<ImportWizard {...emptyDefs} />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Validation stopped");
+  fireEvent.click(screen.getByRole("button", { name: "Back to mapping" }));
+  expect(await screen.findByLabelText("Maps to: name")).toHaveTextContent("Person[Name]");
+  expect(screen.queryByRole("button", { name: "Import 1 valid rows" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await waitFor(() =>
+    expect(actions.setMappingAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ batchId: "b1", expectedGeneration: 2 }),
+      "csrf",
+    ),
+  );
+  expect(screen.queryByRole("button", { name: "Import 1 valid rows" })).not.toBeInTheDocument();
+  batchState.status = "ready";
+  batchState.mappingGeneration = 3;
+  view.rerender(<ImportWizard {...emptyDefs} />);
+  expect(await screen.findByRole("button", { name: "Import 1 valid rows" })).toBeInTheDocument();
+  expect(actions.commitBatchAction).not.toHaveBeenCalled();
+  expect(actions.requestImportUploadAction).toHaveBeenCalledOnce();
+});
