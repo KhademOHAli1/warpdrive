@@ -11,19 +11,21 @@ This is the approved execution backlog, not a statement that all features alread
 ## Source baseline and reuse
 
 Implementation update: the isolated workflow branch incorporates fork main `8539fe8`, including
-the merged Better Auth implementation and current UI. Workflow migration `0083_visual_workflows.sql`
-follows those authentication migrations. The earlier inspection snapshot below remains historical.
+the merged Better Auth implementation and current UI. Workflow migration `0086_visual_workflows.sql`
+follows those authentication migrations; the v2 engine tables and CRM capture triggers are added by
+`0108_workflow_blocks.sql`. The `0083` migration is the privacy foundation and never created
+workflow tables. The earlier inspection snapshot below remains historical.
 
 Read-only inspection: `/tmp/warpdrive-better-auth-20261031`, branch `codex/better-auth`, base commit `01dd1dda4e4a6944f4bb46c7a504d6848a9ccae2`, with substantial in-progress changes owned by the main conversation. This identifies the inspected source snapshot; it is not a fresh remote synchronization claim. Recheck the selected implementation branch, remote head, active work, and ownership before any later implementation.
 
 Verified source foundations:
 
 - Next.js/React, Bun, TypeScript, PostgreSQL/Drizzle, tRPC, Zod, Zustand, next-intl, and Radix-based controls are already declared.
-- `src/server/worker.ts` registers pg-boss jobs for email, import, reminders, notifications, and other maintenance. Extend this worker model rather than introducing another queue service by default.
+- `src/server/worker.ts` registers pg-boss jobs for email, import, reminders, notifications, auth mail, calendar reminders, release checks, and the v1 and v2 workflow engines. Extend this worker model rather than introducing another queue service by default.
 - `src/features/deals/dealMove.ts` and `dealActions.ts` implement permission-checked CRM mutations and transactional board events. Workflow action handlers should reuse the service boundaries.
-- `src/server/notify.ts` uses PostgreSQL NOTIFY and channel versions for real-time UI updates. Notifications are not a durable workflow event journal. Add a transactionally persisted event/outbox record at the mutation boundary.
+- `src/server/notify.ts` uses PostgreSQL NOTIFY and channel versions for real-time UI updates. Notifications are not a durable workflow event journal. The v2 engine now captures committed record events through database triggers into a transactional outbox; see [architecture.md](architecture.md).
 - `src/features/email/outbox.ts` already has stable send identities and reconciliation for ambiguous provider outcomes. Preserve this behavior when calling it from workflow actions.
-- `src/constants/permissionFlags.ts` defines current capabilities. Workflow capabilities and execution identity require an explicit addition and migration; they are not present by assumption.
+- `src/constants/permissionFlags.ts` defines current capabilities. The workflow capabilities (`workflow.view/create/edit/publish/run/cancel`) and their high-risk classification are now part of the flag set; a connection-management capability still does not exist.
 - `src/features/i18n/registry.ts`, account preferences, calendar and temporal helpers provide locale, direction, numbering, calendar, and timezone foundations. Calendar display helpers do not establish a recurrence engine.
 - `docs/auth-ui-design.md` records the current design approach. Keep the existing shell, theme tokens, local typefaces, density, and components.
 - `docs/google-calendar-event-workflow.md` is a separate comprehensive calendar specification. Refer to it for future calendar actions; do not silently implement that entire project as part of the workflow builder.
@@ -35,6 +37,8 @@ Verified source foundations:
 Workflow library; visual editor; typed data mapping; manual and CRM record triggers; search/create/update CRM actions; conditions and branches; durable duration/date delays; local notifications; controlled email actions; drafts and immutable published versions; test mode; run history and step inspection; cancellation; granular permissions; Farsi/German/English; operational limits and recovery documentation.
 
 Three acceptance workflows: deal-stage follow-up, lead assignment, and overdue-activity escalation. Each must have a successful run, a permission-denied run, a failed action, and an interruption/recovery example. Email testing uses a disposable mailbox or simulated provider; publishing does not authorize real customer mail.
+
+The per-workflow trigger, graph shape, fields, allowed actions, naming, business rules, later scope and vocabulary are specified in [r1-workflows.md](r1-workflows.md). That specification records one open blocker: the workflow action layer cannot write a lead's owner, so the lead-assignment template needs an explicit assignment capability before it can be implemented.
 
 R1 examples use supported CRM change events and persisted waits. Overdue escalation starts when a dated activity is created or rescheduled, waits until its due instant, then rereads completion/date/ownership before notifying; edits invalidate stale waits. Lead assignment must use an explicit authorized routing rule. Round-robin and business-day follow-up require their own concurrency/business-calendar semantics before those template variants are offered. Recurring sweeps belong to R2.
 
@@ -65,7 +69,7 @@ Proposed storage: `workflows`, `workflow_versions`, `workflow_triggers`, `workfl
 
 Task state and verification are maintained in [status.md](status.md). Dependencies are task IDs. Each task should become a bounded change with its own acceptance evidence. Suggested ownership names describe responsibility, not an assignment to active agents.
 
-Planning progress: initial local inventory for WF-001 is recorded above; branch/remote reconciliation remains for implementation. WF-002 is complete for this research pass: ten Mobbin flow references, visual observations, and task mappings are recorded in the UX document. WF-003/WF-004 have draft scope, vocabulary, journeys, and a 14-surface inventory. WF-005 prototypes are not started; WF-006 decisions are proposed and need finalization before the engine is built. The subsequent user green light authorizes implementation; task completion still requires its acceptance evidence.
+Planning progress: the WF-001 inventory is reconciled against main `de56245` in [architecture.md](architecture.md). WF-002 is complete for this research pass: ten Mobbin flow references, visual observations, and task mappings are recorded in the UX document. The WF-003 per-workflow specification and vocabulary are in [r1-workflows.md](r1-workflows.md); WF-004 has draft scope, vocabulary, journeys, and a 14-surface inventory. WF-005 prototypes are not started; WF-006 decisions are proposed and need finalization before the engine is built. The subsequent user green light authorizes implementation; task completion still requires its acceptance evidence.
 
 ### A. Product and design specification
 

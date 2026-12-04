@@ -69,8 +69,10 @@ Filter/sort/archive changes restart paging; return navigation retains validated 
 library context. Return URLs accept only `/workflows` and declared query keys.
 
 Templates opens the existing starting-point dialog: blank manual workflow or the actual
-deal follow-up template. It does not introduce a reusable-template service or automatic
-trigger engine. New workflows and duplicates remain inactive and unpublished.
+deal follow-up template. This paragraph describes the **v1** library; the default v2
+Studio library offers a blank workflow or the website-enquiry lead template and does
+support automatic record triggers. Neither library introduces a reusable-template
+service. New workflows and duplicates remain inactive and unpublished.
 
 Archive/unarchive/duplicate/restore invoke their own backend commands with current source
 revision. They do not implicitly save an editor draft. Archive changes metadata while
