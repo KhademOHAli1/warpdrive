@@ -126,5 +126,15 @@
   "leadCreated": "Lead erstellt",
   "titleRequired": "Ein Titel ist erforderlich",
   "validNumber": "Geben Sie eine gültige Zahl ein",
-  "defaultLeadTitle": "Lead: {name}"
+  "defaultLeadTitle": "Lead: {name}",
+  "attachExistingPerson": "Bestehende Person verknüpfen",
+  "attachPersonOrganization": "Wählen Sie eine Person bei {name}.",
+  "selectExistingPerson": "Person auswählen",
+  "attachPersonLoadError": "Personen konnten nicht geladen werden. Bitte aktualisieren und erneut versuchen.",
+  "attachPersonNone": "Dieser Organisation sind keine sichtbaren Personen zugeordnet.",
+  "attachPersonConfirmation": "{person} bei {organization} mit diesem Lead verknüpfen?",
+  "attachingPerson": "Wird verknüpft…",
+  "attachPerson": "Person verknüpfen",
+  "attachPersonError": "Die Person konnte nicht verknüpft werden. Aktualisieren und Lead sowie Organisation prüfen.",
+  "attachPersonAmbiguous": "Einige Personen haben identische Angaben. Prüfen Sie ihre Kontakte vor dem Verknüpfen."
 }

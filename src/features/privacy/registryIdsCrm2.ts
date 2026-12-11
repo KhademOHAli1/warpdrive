@@ -67,7 +67,12 @@ export const crmIds2: string[] = [
   "sourceReview:src/features/labels/router.ts#2826d47810b4d8ff90450609d11e5c2278be0dc442cf304df6483718f42d4fe6",
   "sourceReview:src/features/leads/convertCarryOver.ts#e6d3927774a2b9d20e9e8f844b0ff854d75683deaeb28d2c502e0ceb37f6b555",
   "sourceReview:src/features/leads/convertCustomFields.ts#5c288a0da1b835136cf22493fb7a8b6d531f84ba63dc8555d2a0497d397c55d8",
-  "sourceReview:src/features/leads/detail/LeadSidebar.tsx#ebec118039ea03a981f404a59bc95f4f9af70acc3a4c7d608d42d88a6cfbec95",
+  // Admin-only attachment renders the existing visible organization contacts in transient React
+  // query/UI state. The existing contact query may carry email even when the field is hidden;
+  // the selector respects that display setting and the lead action persists only the person link.
+  "derived:src/features/leads/detail/LeadPersonAttach.tsx",
+  "sourceReview:src/features/leads/detail/LeadPersonAttach.tsx#407305cfc9562a845faebf52f9623d953ca61f1c53c05ab6efb4acd96f522ba5",
+  "sourceReview:src/features/leads/detail/LeadSidebar.tsx#8941122b7244e60fc2085a60e31a720fdabc5516e858fbd3d7e434fd2014d1c2",
   "sourceReview:src/features/leads/importedHistory.ts#f41bbfdfd2904ab28010320ad2f9c99010790ebde68f2ad474d2824256715499",
   "sourceReview:src/features/leads/inbox/useLeadList.ts#89b61815144a1aae9d15ad52d1f9e8c65e3e7223e02d12f511e85eccff8bc611",
   "sourceReview:src/features/leads/leadActions.ts#ceb6dc639d4e1daf6e0f5b2072a0393e48f277c2457fa4ae086a13e527929228",
@@ -75,9 +80,13 @@ export const crmIds2: string[] = [
   "sourceReview:src/features/leads/leadBulkConvert.ts#dfacb57e9e877db346fae2c4cf5b86bfe5406bbaa67b0f83745718f7aad31067",
   "sourceReview:src/features/leads/leadConvert.ts#cc926747d198d4f5431f056055f503ea5a6e825fcdf543cf358e52364c42f69c",
   "sourceReview:src/features/leads/leadForm.ts#d6eacdd6088f464fd6860cfc47232fd70a35c68d828e55d54fe21fdbeec58e3e",
+  // Association validation reads visible CRM relations and merge audit evidence. Its temporary
+  // set is not a separate store; the existing lead writer persists the reviewed person link.
+  "derived:src/features/leads/leadPersonAssociation.ts",
+  "sourceReview:src/features/leads/leadPersonAssociation.ts#6332debdfa817a94a848665ed3ea1cae68349b97f37ffd87434e3e4e53c3340c",
   "sourceReview:src/features/leads/leadRouter.ts#6e8edac7abce8d8ee9354b84984da3ac2067ae6bea2aa282d089dcdbd4bc60e4",
   "sourceReview:src/features/leads/leadTimeline.ts#7044501e69961e7302548152c6dea1d2b449ffdf240d738576e08dd6303f3c38",
-  "sourceReview:src/features/leads/leadUpdate.ts#aa7a0cac7039860c5c18f7d9cab64d4d3fbea66920d9e7afb911e164d5b6376e",
+  "sourceReview:src/features/leads/leadUpdate.ts#ff0bc4aa96a402b09f0c3199c047dbf9c631237d6f3a1752a2ebfd074a737427",
   "derived:src/features/leads/leadWriteAuth.ts",
   "sourceReview:src/features/leads/leadWriteAuth.ts#192972ed8e3c6a2587d5648c65e6eaf0ac50bca1dc7c928b5cde740d3e62ee0d",
   "sourceReview:src/features/pipelines/pipelineActions.ts#501fc328ccb099b0f183bdf301ec58ca39d2420e0e0368892728d6614adeb97b",

@@ -12,6 +12,7 @@ import type { CustomFieldDef } from "@/types/customFields";
 
 export interface LeadWorkspaceClientProps {
   lead: LeadDetail;
+  canAttachPerson?: boolean;
   // Fully-loaded linked contact records + Settings > Data fields hides, threaded to the sidebar's
   // Person/Organization blocks. null when the lead has no (or a soft-deleted) person/org.
   person: Person | null;
@@ -28,6 +29,7 @@ export interface LeadWorkspaceClientProps {
 // a notes/activities/email timeline fed by the leadTimeline tRPC read.
 export function LeadWorkspaceClient({
   lead,
+  canAttachPerson = false,
   person,
   org,
   hiddenPersonFields,
@@ -52,6 +54,7 @@ export function LeadWorkspaceClient({
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 lg:grid-cols-[34fr_66fr]">
         <LeadSidebar
           lead={lead}
+          canAttachPerson={canAttachPerson}
           owners={owners}
           person={person}
           org={org}

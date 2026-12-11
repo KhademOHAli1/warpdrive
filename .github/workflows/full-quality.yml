@@ -75,7 +75,7 @@ jobs:
         with:
           bun-version-file: package.json
       - name: Run browser helper contract tests
-        run: node --test scripts/browser-appearance-actions.test.mjs scripts/browser-workflow-preference-actions.test.mjs
+        run: node --test scripts/browser-appearance-actions.test.mjs scripts/browser-workflow-preference-actions.test.mjs scripts/lead-person-attach-browser.test.mjs
       - name: Admit only disposable loopback targets
         run: python3 scripts/delivery/browser_smoke_environment.py
       - name: Install locked application and isolated browser tooling
@@ -187,6 +187,14 @@ jobs:
         with:
           name: analytics-${{ github.run_id }}-${{ github.run_attempt }}
           path: test-results/browser-smoke/analytics/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Preserve lead person selector screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lead-person-selector-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/browser-smoke/lead-person-attach-*/
           if-no-files-found: warn
           retention-days: 14
       - name: Preserve browser failure traces and screenshots

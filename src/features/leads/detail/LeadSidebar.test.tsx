@@ -7,9 +7,16 @@ import type { CustomFieldDef } from "@/types/customFields";
 import type { LeadDetail } from "../leadRepo";
 import { LeadSidebar } from "./LeadSidebar";
 
+const peopleQuery = vi.hoisted(() =>
+  vi.fn(() => ({ data: [] as Person[], isLoading: false, isError: false })),
+);
+
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/trpc-client", () => ({
   trpc: {
+    contacts: {
+      listPeopleForOrg: { useQuery: peopleQuery },
+    },
     labels: { listByTarget: { useQuery: () => ({ data: [] }) } },
     enrichment: { status: { useQuery: () => ({ data: { ready: false, providers: [] } }) } },
     useUtils: () => ({ contacts: { contactTimeline: { invalidate: () => Promise.resolve() } } }),
@@ -253,4 +260,53 @@ it("saves an inline lead custom field through updateLeadAction", async () => {
       "csrf",
     ),
   );
+});
+
+it("offers association only to admins for an unlinked, unconverted lead with its visible organization", () => {
+  const lead = { ...baseLead, personId: null };
+  const { rerender } = render(<LeadSidebar lead={lead} owners={[]} person={null} org={baseOrg} />);
+  expect(screen.queryByRole("region", { name: "Link an existing person" })).not.toBeInTheDocument();
+  rerender(<LeadSidebar lead={lead} owners={[]} person={null} org={baseOrg} canAttachPerson />);
+  expect(screen.getByRole("region", { name: "Link an existing person" })).toBeInTheDocument();
+  rerender(
+    <LeadSidebar
+      lead={{ ...lead, convertedDealId: "deal-1" }}
+      owners={[]}
+      person={null}
+      org={baseOrg}
+      canAttachPerson
+    />,
+  );
+  expect(screen.queryByRole("region", { name: "Link an existing person" })).not.toBeInTheDocument();
+  rerender(
+    <LeadSidebar lead={lead} owners={[]} person={basePerson} org={baseOrg} canAttachPerson />,
+  );
+  expect(screen.queryByRole("region", { name: "Link an existing person" })).not.toBeInTheDocument();
+  rerender(
+    <LeadSidebar
+      lead={{ ...lead, orgId: "other" }}
+      owners={[]}
+      person={null}
+      org={baseOrg}
+      canAttachPerson
+    />,
+  );
+  expect(screen.queryByRole("region", { name: "Link an existing person" })).not.toBeInTheDocument();
+});
+
+it("passes hidden person email settings to the attachment selector", () => {
+  peopleQuery.mockReturnValueOnce({ data: [basePerson], isLoading: false, isError: false });
+  render(
+    <LeadSidebar
+      lead={{ ...baseLead, personId: null }}
+      owners={[]}
+      person={null}
+      org={baseOrg}
+      canAttachPerson
+      hiddenPersonFields={new Set(["emails"])}
+    />,
+  );
+  const section = within(screen.getByRole("region", { name: "Link an existing person" }));
+  expect(section.getByRole("option", { name: "Jane Roe" })).toBeInTheDocument();
+  expect(section.queryByText(/jane@acme.com/)).not.toBeInTheDocument();
 });
